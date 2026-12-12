@@ -196,7 +196,7 @@
           <ol class="chain" role="list">
             <li class="node start"><strong>指定會議</strong><small>核對 Google 身分與授權，單場入會，關閉麥克風與相機。</small></li>
             <li class="node"><strong>只讀 Meet 字幕</strong><small>保留時間及發言人，合併修訂，移除重複事件。</small></li>
-            <li class="node"><strong>分段交接</strong><small>約每三分鐘只交新增文字、進度與短摘要。</small></li>
+            <li class="node"><strong>分段交接</strong><small>約每五分鐘（或滿 6000 字）寫成一段字幕檔，以帶簽章的 webhook 交給筆記代理。</small></li>
             <li class="node end"><strong>會後交付</strong><small>補齊尾段，輸出 Markdown 與 Word，確認收件群組再傳送。</small></li>
           </ol>
           <p class="under">字幕中斷時嘗試重開、標記缺漏並通知。靜默不等同斷線。不錄音、不使用本機 Whisper 或雲端語音轉錄。簡報截圖需另經授權，不能用來補寫缺失的發言。</p>
@@ -213,10 +213,11 @@
         </figure>
       </div>
       <dl class="role-grid" aria-label="Pi 版 OpenBot 分工">
-        <div><dt>會議操作</dt><dd>入會、字幕監看、缺段告警、離會。提問只帶必要的近期對話。</dd></div>
-        <div><dt>分段筆記</dt><dd>按場次與段號整理決議、負責人和期限。保存短摘要及已完成段號，結束後合併文件。</dd></div>
-        <div><dt>LINE 控制</dt><dd>核對來源、分派請求並準備回覆。以請求識別碼配對結果，不讀不相關的逐字稿。</dd></div>
+        <div><dt>會議操作｜程式</dt><dd>Node.js 常駐程式以 Chromium 入會、關麥克風與相機、開字幕、讀字幕、標記缺段、離會。這一層不用 AI，所以不會累積上下文。</dd></div>
+        <div><dt>分段筆記｜OpenBot 代理</dt><dd>每段字幕觸發一次 <code>meet.chunk</code> webhook，每次都是全新工作階段，只讀「這一段＋目前摘要」。會後由 <code>meet.final</code> 合併成 Markdown 與 Word。</dd></div>
+        <div><dt>LINE 控制｜程式＋OpenBot 代理</dt><dd>LINEJS 常駐程式直接處理加入、狀態、離開。需要判斷的提問以 <code>line.message</code> webhook 交給 LINE 代理，一則訊息一個新工作階段，回覆經本機 API 傳回原群組。</dd></div>
       </dl>
+      <p class="under">防止 context 溢出的關鍵是「每次交接都開新工作階段、只帶有界的輸入」，而不是代理的數量。代理只拆成筆記與 LINE 兩個角色，各自的權限與指示較單純。</p>
       <details open>
         <summary>重建與驗收順序</summary>
         <ol>
