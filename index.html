@@ -172,7 +172,8 @@
     <div class="top wrap">
       <a class="brand" href="#top">OpenBot</a>
       <nav aria-label="頁面導覽">
-        <a href="#architecture">系統架構</a>
+        <a href="#pi4b">Pi 4B 重建</a>
+        <a href="#architecture">原版架構</a>
         <a href="#line">LINE 操控</a>
         <a href="#agents">代理協作</a>
         <a href="#meeting">會議流程</a>
@@ -186,8 +187,49 @@
       <p>自動入會、整理筆記、回覆提問。也能從 LINE 查詢、取檔或把工作交給指定代理。</p>
     </div>
 
+    <section id="pi4b" aria-labelledby="pi-title">
+      <h2 id="pi-title">Raspberry Pi 4B 重建指南</h2>
+      <p>本節是 Pi 4B 的設計與驗收方式，供日後重建。下方保留原版 Windows 流程供對照。網站只收錄說明，程式與登入資料留在部署主機。</p>
+      <div class="panel">
+        <figure class="route">
+          <figcaption>一場會議，分段整理</figcaption>
+          <ol class="chain" role="list">
+            <li class="node start"><strong>指定會議</strong><small>核對 Google 身分與授權，單場入會，關閉麥克風與相機。</small></li>
+            <li class="node"><strong>只讀 Meet 字幕</strong><small>保留時間及發言人，合併修訂，移除重複事件。</small></li>
+            <li class="node"><strong>分段交接</strong><small>約每三分鐘只交新增文字、進度與短摘要。</small></li>
+            <li class="node end"><strong>會後交付</strong><small>補齊尾段，輸出 Markdown 與 Word，確認收件群組再傳送。</small></li>
+          </ol>
+          <p class="under">字幕中斷時嘗試重開、標記缺漏並通知。靜默不等同斷線。不錄音、不使用本機 Whisper 或雲端語音轉錄。簡報截圖需另經授權，不能用來補寫缺失的發言。</p>
+        </figure>
+        <figure class="route line">
+          <figcaption>LINEJS 控制與維護</figcaption>
+          <ol class="chain" role="list">
+            <li class="node start"><strong>群組 @ 助理</strong><small>限已授權群組、成員與正確的標記對象。</small></li>
+            <li class="node"><strong>B｜程式庫常駐</strong><small>Node.js 載入 @evex-dev/linejs，接收事件並依訊息識別碼去重。</small></li>
+            <li class="node"><strong>驗證與分派</strong><small>只接受已定義動作。文字、字幕與附件都不能直接當作系統命令。</small></li>
+            <li class="node end"><strong>交付原群組</strong><small>確認場次、檔案版本、目的地與傳送授權，失敗時核實後再試。</small></li>
+          </ol>
+          <p class="under">A｜<a href="https://github.com/evex-dev/linejs/tree/main/packages/cli">LINEJS CLI</a> 只供登入、檢查與排錯。操作同一登入狀態前先停常駐程序，完成後再啟動。使用<a href="https://github.com/evex-dev/linejs">非官方 LINEJS</a>，須評估帳號風險。免裝 LINE 桌面版，不讀桌面快取、不注入程序記憶體。</p>
+        </figure>
+      </div>
+      <dl class="role-grid" aria-label="Pi 版 OpenBot 分工">
+        <div><dt>會議操作</dt><dd>入會、字幕監看、缺段告警、離會。提問只帶必要的近期對話。</dd></div>
+        <div><dt>分段筆記</dt><dd>按場次與段號整理決議、負責人和期限。保存短摘要及已完成段號，結束後合併文件。</dd></div>
+        <div><dt>LINE 控制</dt><dd>核對來源、分派請求並準備回覆。以請求識別碼配對結果，不讀不相關的逐字稿。</dd></div>
+      </dl>
+      <details open>
+        <summary>重建與驗收順序</summary>
+        <ol>
+          <li>準備 64 位元 Linux、相容的瀏覽器、OpenBot 和符合 LINEJS 需求的 Node.js。帳號、金鑰、群組名單及會議內容只在本機設定，禁止提交到公開庫。</li>
+          <li>先以模擬字幕驗證修訂、重複事件、缺段、重啟續接與會末補記。為每場建立獨立進度，限制每次輸入長度，超長段再拆。按段開新任務，避免累積完整對話。</li>
+          <li>依序測試授權帳號、單場入會、繁體中文字幕、分段摘要與文件。用測試群組驗證未授權訊息會被拒絕、重送不會重複交付。</li>
+          <li>連續試跑至少三十分鐘，核對開頭與最後決議，檢查記憶體、延遲、斷線恢復及溫度。再評估人數門檻選場、聊天室即時問答和簡報截圖。</li>
+        </ol>
+      </details>
+    </section>
+
     <section id="architecture" aria-labelledby="architecture-title">
-      <h2 id="architecture-title">系統架構</h2>
+      <h2 id="architecture-title">原版架構與流程</h2>
       <div class="panel">
         <figure class="route">
           <figcaption>從 Google Meet 開始</figcaption>
