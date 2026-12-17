@@ -1,0 +1,739 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="OpenBot Google Meet 助理正式版（Windows + GPU 多代理）完整圖解：從零監聽到離會 5 分鐘內送達 LINE、六大代理與頭像規格、四層自我維修與額度自癒、LINE 雙向控制與派工，以及新電腦從零重建藍圖。">
+  <title>正式版｜Windows 多代理架構｜Google Meet 助理系統</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --meet-bg: #f3f5ee;
+      --meet-paper: #fdfefa;
+      --meet-ink: #192e29;
+      --meet-muted: #475e56;
+      --meet-green: #17604b;
+      --meet-green-deep: #166534;
+      --meet-line: #cadace;
+      --meet-soft: #e5f0e7;
+      --meet-blue: #234f73;
+      --meet-sky: #e8f0f8;
+      --meet-purple: #6b307e;
+      --meet-lavender: #f3eaf7;
+      --meet-amber: #8a4f00;
+      --meet-sand: #fbf2e1;
+      --meet-dark: #102f28;
+      --meet-accent: #d9f5a8;
+      --line-green: #06c755;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+      scroll-padding-top: 108px;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; color: var(--meet-ink); background: var(--meet-bg); line-height: 1.62; }
+    h1, h2, h3, h4, p, figure, blockquote { margin: 0; }
+    h1, h2, h3, h4 { line-height: 1.24; }
+    code {
+      font-family: "Cascadia Code", Consolas, monospace; font-size: .88em;
+      background: #edf3ec; padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere;
+    }
+    a { color: inherit; text-underline-offset: .22em; }
+    a:focus-visible, summary:focus-visible { outline: 3px solid #20634d; outline-offset: 4px; }
+    .wrap { width: min(1130px, calc(100% - 52px)); margin-inline: auto; }
+    .topbar { position: sticky; top: 0; z-index: 3; background: var(--meet-bg); border-bottom: 1px solid var(--meet-line); }
+    .credits {
+      padding-top: 9px; color: var(--meet-muted); font-size: .8rem;
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px;
+    }
+    .credits .switch a { color: var(--meet-green); font-weight: 700; text-decoration: none; }
+    .credits .switch a:hover { text-decoration: underline; }
+    .top { min-height: 58px; display: flex; justify-content: space-between; align-items: center; gap: 6px 18px; }
+    .brand { display: inline-flex; gap: 9px; align-items: center; font-weight: 800; text-decoration: none; }
+    .brand::before {
+      content: ""; width: 15px; height: 15px; border: 4px solid var(--meet-accent);
+      background: var(--meet-green-deep); border-radius: 4px; box-shadow: 0 0 0 1px var(--meet-green-deep);
+    }
+    nav { display: flex; flex-wrap: wrap; gap: 5px 16px; color: var(--meet-muted); font-size: .86rem; }
+    nav a { text-decoration: none; }
+    nav a:hover { text-decoration: underline; color: var(--meet-ink); }
+    main { padding-top: 24px; }
+    section { margin-block: 54px; }
+    h2 { font-size: clamp(1.52rem, 3.1vw, 2.12rem); letter-spacing: -.03em; margin-bottom: 12px; }
+    h3 { font-size: 1.08rem; }
+    .lead { color: var(--meet-muted); margin-bottom: 16px; font-size: .96rem; }
+
+    /* Hero */
+    .hero {
+      border-radius: 22px; color: #f5faf3; padding: clamp(26px, 4.8vw, 54px);
+      background: radial-gradient(ellipse at 95% 0%, #2e6d56, transparent 58%),
+                  radial-gradient(ellipse at 10% 100%, rgba(107, 48, 126, .35), transparent 52%),
+                  var(--meet-dark);
+    }
+    .hero .eyebrow {
+      display: inline-block; font-size: .8rem; font-weight: 750; padding: 4px 11px;
+      border-radius: 999px; background: rgba(217, 245, 168, .16); color: var(--meet-accent);
+      border: 1px solid rgba(217, 245, 168, .35); margin-bottom: 12px;
+    }
+    .hero h1 { font-size: clamp(2.05rem, 5.2vw, 3.9rem); letter-spacing: -.04em; }
+    .hero h1 span { color: var(--meet-accent); display: inline-block; }
+    .hero p { font-size: clamp(.98rem, 2vw, 1.12rem); color: #ddecdf; margin-top: 14px; max-width: 820px; }
+    .hero-stats {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+      margin-top: 22px; padding: 0; list-style: none;
+    }
+    .hero-stats li {
+      padding: 11px 13px; border-radius: 12px; background: rgba(255, 255, 255, .08);
+      border: 1px solid rgba(255, 255, 255, .16);
+    }
+    .hero-stats strong { display: block; color: var(--meet-accent); font-size: 1.02rem; }
+    .hero-stats small { display: block; color: #d7e8dc; font-size: .8rem; margin-top: 2px; }
+    .hero-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+    .hero-links a {
+      font-size: .88rem; font-weight: 700; text-decoration: none; padding: 8px 14px;
+      border-radius: 9px; background: rgba(255, 255, 255, .12); color: #f5faf3;
+      border: 1px solid rgba(255, 255, 255, .26);
+    }
+    .hero-links a.cta { background: var(--meet-accent); color: var(--meet-dark); border-color: var(--meet-accent); }
+    .hero-links a:hover { opacity: .92; }
+
+    /* Panels & Flow primitives */
+    .panel {
+      padding: clamp(16px, 2.5vw, 24px); border: 1px solid var(--meet-line);
+      border-radius: 16px; background: var(--meet-paper);
+    }
+    .panel + .panel { margin-top: 14px; }
+    .route { --route-color: var(--meet-green); --route-fill: var(--meet-soft); }
+    .route + .route { padding-top: 16px; margin-top: 16px; border-top: 1px solid var(--meet-line); }
+    .route.line, .task { --route-color: var(--meet-blue); --route-fill: var(--meet-sky); }
+    .route.purple, .branch.purple { --route-color: var(--meet-purple); --route-fill: var(--meet-lavender); }
+    .route.amber, .branch.amber { --route-color: var(--meet-amber); --route-fill: var(--meet-sand); }
+    figcaption { font-weight: 760; margin-bottom: 11px; color: var(--route-color, var(--meet-green)); }
+    .chain, .stack, .inputs, .outputs { margin: 0; padding: 0; list-style: none; }
+    .chain { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 24px; }
+    .node {
+      position: relative; min-width: 0; padding: 12px 13px; border: 1px solid var(--meet-line);
+      border-radius: 10px; background: #f8fbf7; text-align: start;
+    }
+    .node strong { display: block; line-height: 1.35; color: var(--route-color, var(--meet-green)); font-size: .95rem; }
+    .node small { display: block; margin-top: 4px; font-size: .82rem; color: var(--meet-muted); }
+    .node .tag {
+      display: inline-block; font-size: .72rem; font-weight: 750; padding: 1px 7px;
+      border-radius: 999px; background: var(--route-fill, var(--meet-soft));
+      color: var(--route-color, var(--meet-green)); margin-bottom: 5px;
+    }
+    .chain li + li::before {
+      content: "→"; position: absolute; right: calc(100% + 5px); top: 50%;
+      transform: translateY(-50%); color: var(--route-color, var(--meet-green)); font-weight: 850;
+    }
+    .chain .start, .chain .end { background: var(--route-fill, var(--meet-soft)); }
+    .under { margin-top: 12px; color: var(--meet-muted); font-size: .88rem; }
+
+    /* SLA timeline strip */
+    .sla-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+    .sla-box {
+      padding: 12px 13px; border-radius: 11px; border: 1px solid var(--meet-line); background: #f9fcf8;
+    }
+    .sla-box.warn { border-color: #e4c58e; background: var(--meet-sand); }
+    .sla-box .time { font-weight: 850; font-size: .84rem; color: var(--meet-green); }
+    .sla-box.warn .time { color: var(--meet-amber); }
+    .sla-box strong { display: block; margin-top: 3px; font-size: .93rem; }
+    .sla-box p { margin-top: 4px; font-size: .81rem; color: var(--meet-muted); }
+
+    /* Fork / Merge / Fusion */
+    .decision { margin-top: 17px; text-align: center; background: var(--meet-soft); }
+    .decision::before {
+      content: "↓"; position: absolute; top: -18px; left: 50%;
+      transform: translateX(-50%); line-height: 1; color: var(--meet-green); font-weight: 800;
+    }
+    .fork, .outputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; position: relative; }
+    .fork { padding-top: 26px; }
+    .fork::before { content: ""; position: absolute; top: 12px; left: 25%; right: 25%; border-top: 1px solid #789c89; }
+    .fork::after { content: ""; position: absolute; top: 0; left: 50%; height: 13px; border-left: 1px solid #789c89; }
+    .branch {
+      position: relative; padding: 15px; border: 1px solid var(--meet-line); border-radius: 12px;
+      background: var(--route-fill, var(--meet-soft));
+    }
+    .branch::before { content: ""; position: absolute; top: -15px; height: 14px; left: 50%; border-left: 1px solid #789c89; }
+    .branch h3 { color: var(--route-color, var(--meet-green)); margin-bottom: 6px; }
+    .branch blockquote { font-size: .88rem; margin-bottom: 11px; color: var(--meet-ink); font-weight: 600; }
+    .stack li { margin-bottom: 14px; }
+    .stack li + li::before {
+      content: "↓"; position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, 1px);
+      line-height: 1; color: var(--route-color, var(--meet-green)); font-weight: 850;
+    }
+    .stack li:last-child { margin-bottom: 0; }
+    .stack .node { padding-block: 10px; background: var(--meet-paper); }
+    .join { position: relative; height: 24px; margin-inline: calc(25% - 3px); }
+    .join::before { content: ""; position: absolute; inset: 0 0 12px; border: solid #789c89; border-width: 0 1px 1px; }
+    .join::after { content: ""; position: absolute; top: 12px; bottom: 0; left: 50%; border-left: 1px solid #789c89; }
+    .merge {
+      margin: 0 auto; padding: 8px 14px; border-radius: 8px; width: fit-content; text-align: center;
+      background: var(--meet-dark); color: #f4fcf2; font-size: .9rem; font-weight: 740;
+    }
+    .merge::before { content: "↓"; margin-right: 8px; color: var(--meet-accent); }
+
+    .inputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .feeds { position: relative; height: 22px; margin-inline: 16.5%; border-inline: 1px solid #789c89; border-bottom: 1px solid #789c89; }
+    .feeds::before { content: ""; position: absolute; left: 50%; height: 22px; border-left: 1px solid #789c89; }
+    .core { position: relative; margin-top: 13px; background: var(--meet-dark); color: #f5fbf4; text-align: center; padding: 12px 14px; border-radius: 10px; }
+    .core::before { content: "↓"; display: block; position: absolute; top: -17px; left: 50%; transform: translateX(-50%); color: var(--meet-green); font-weight: 800; }
+    .core strong, .core small { color: #eef8e9; }
+    .hero code, .core code, .merge code, .cta-bar code { background: rgba(255, 255, 255, .15); color: var(--meet-accent); }
+    .outputs .branch p { color: var(--meet-muted); font-size: .86rem; }
+
+    /* Agent & Avatar cards */
+    .agent-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .agent-card {
+      display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 14px; align-items: start;
+      padding: 16px; border-radius: 14px; border: 1px solid var(--meet-line); background: var(--meet-paper);
+    }
+    .agent-card.purple-card { border-color: #d6bee0; background: linear-gradient(180deg, #faf6fc 0%, var(--meet-paper) 60%); }
+    .agent-card.line-card { border-color: #bce6cb; background: linear-gradient(180deg, #f5fcf7 0%, var(--meet-paper) 60%); }
+    .avatar-svg { width: 74px; height: 74px; border-radius: 16px; display: block; box-shadow: 0 5px 14px rgba(16, 47, 40, .15); }
+    .agent-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+    .agent-head h3 { color: var(--meet-ink); font-size: 1.06rem; }
+    .swatch {
+      display: inline-flex; align-items: center; gap: 5px; font-size: .75rem;
+      font-family: "Cascadia Code", Consolas, monospace; color: var(--meet-muted);
+      background: #eff4ef; padding: 2px 7px; border-radius: 999px;
+    }
+    .swatch i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .agent-title { font-size: .85rem; color: var(--meet-green); font-weight: 650; margin-top: 2px; }
+    .purple-card .agent-title { color: var(--meet-purple); }
+    .line-card .agent-title { color: #058a3b; }
+    .agent-meta { margin: 8px 0 0; padding: 0; list-style: none; font-size: .82rem; color: var(--meet-muted); }
+    .agent-meta li + li { margin-top: 4px; }
+    .agent-meta b { color: var(--meet-ink); }
+
+    /* Self-healing 4 layers */
+    .heal-layers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+    .heal-card {
+      padding: 16px 18px; border-radius: 14px; border: 1px solid var(--meet-line); background: var(--meet-paper);
+    }
+    .heal-card .lvl {
+      display: inline-block; font-size: .76rem; font-weight: 800; padding: 2px 9px;
+      border-radius: 999px; margin-bottom: 8px;
+    }
+    .heal-card.l1 .lvl { background: var(--meet-soft); color: var(--meet-green); }
+    .heal-card.l2 .lvl { background: var(--meet-sky); color: var(--meet-blue); }
+    .heal-card.l3 .lvl { background: var(--meet-sand); color: var(--meet-amber); }
+    .heal-card.l4 .lvl { background: var(--meet-lavender); color: var(--meet-purple); }
+    .heal-card h3 { margin-bottom: 7px; font-size: 1.03rem; }
+    .heal-card ul { margin: 0; padding-left: 18px; color: var(--meet-muted); font-size: .86rem; }
+    .heal-card li + li { margin-top: 5px; }
+
+    /* Tables & Details */
+    .events { width: 100%; border-collapse: collapse; font-size: .89rem; margin-top: 4px; }
+    .events th, .events td { padding: 9px 10px; text-align: start; vertical-align: top; border-bottom: 1px solid var(--meet-line); }
+    .events th { width: 24%; color: var(--meet-green); }
+    .events td { color: var(--meet-muted); }
+    .events tr:last-child > * { border-bottom: 0; }
+    details { margin-top: 12px; padding: 11px 15px; border: 1px solid var(--meet-line); border-radius: 11px; background: var(--meet-paper); }
+    summary { cursor: pointer; color: var(--meet-green); font-weight: 740; }
+    details p, details ol, details ul { margin-top: 8px; color: var(--meet-muted); font-size: .9rem; }
+    details li + li { margin-top: 5px; }
+
+    .cta-bar {
+      margin-top: 24px; padding: 18px 22px; border-radius: 15px; background: var(--meet-dark); color: #f4faf3;
+      display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
+    }
+    .cta-bar p { color: #d6e7da; font-size: .9rem; margin-top: 4px; }
+    .cta-bar a {
+      padding: 10px 16px; border-radius: 10px; background: var(--meet-accent); color: var(--meet-dark);
+      font-weight: 800; text-decoration: none; font-size: .9rem; white-space: nowrap;
+    }
+
+    footer {
+      border-top: 1px solid var(--meet-line); margin-top: 44px; padding: 18px 0 34px;
+      font-size: .85rem; color: var(--meet-muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    }
+
+    @media (max-width: 820px) {
+      .wrap { width: calc(100% - 28px); }
+      .topbar { position: static; }
+      .top { flex-wrap: wrap; padding-block: 10px; }
+      .hero-stats, .sla-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .agent-grid, .heal-layers { grid-template-columns: 1fr; }
+      .chain { grid-auto-flow: row; grid-auto-columns: auto; gap: 16px; }
+      .chain li + li::before { content: "↓"; right: auto; left: 50%; top: -17px; transform: translateX(-50%); line-height: 1; }
+    }
+    @media (max-width: 560px) {
+      .hero-stats, .sla-grid, .fork, .inputs { grid-template-columns: 1fr; }
+      .fork { padding-top: 14px; }
+      .fork::before, .fork::after, .fork .branch::before, .join, .feeds { display: none; }
+      .merge { margin-top: 12px; }
+      .outputs { grid-template-columns: 1fr; }
+      .agent-card { grid-template-columns: 58px minmax(0, 1fr); }
+      .avatar-svg { width: 58px; height: 58px; border-radius: 12px; }
+    }
+    @media print {
+      .topbar { position: static; }
+      nav, .hero-links, .cta-bar { display: none; }
+      body { background: #fff; }
+      .hero, .panel, .agent-card, .heal-card, .sla-box { print-color-adjust: exact; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body id="top">
+  <header class="topbar">
+    <div class="credits wrap">
+      <span>作者：曾柏諺 指導老師：羅一峰</span>
+      <span class="switch"><a href="index.html">← 返回版本總索引</a> · <a href="pi-lite.html">切換至簡易版（Pi 4B）</a></span>
+    </div>
+    <div class="top wrap">
+      <a class="brand" href="#top">OpenBot｜正式版（Windows 多代理）</a>
+      <nav aria-label="頁面導覽">
+        <a href="#lifecycle">完整生命週期</a>
+        <a href="#agents">六大代理與頭像</a>
+        <a href="#fusion">三源融合</a>
+        <a href="#self-heal">四層自我維修</a>
+        <a href="#line">LINE 控制與派工</a>
+        <a href="#rebuild">新電腦重建</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="hero">
+      <span class="eyebrow">現行主力｜Windows + GPU + OpenBot 多代理正式版</span>
+      <h1><span>Google Meet</span> 正式版助理系統</h1>
+      <p>從零開始 24/7 雙會議大廳零 Token 巡檢，達標後以實體 Edge 與本地 GPU <strong>Qwen3-ASR 1.7B</strong> 自動入會與精準轉錄，會議中每 3 分鐘整理圖文筆記並即時回覆提問，全員離會後自動依報告人改名並在 <strong>5 分鐘內</strong>送達 LINE 群組——全程搭配四層自動巡檢自癒與原生 LINE 雙向控制。</p>
+      <ul class="hero-stats" role="list">
+        <li><strong>6 位代理＋自訂頭像</strong><small>三色 512×512 PNG 角色識別</small></li>
+        <li><strong>0 Token 閒置巡檢</strong><small>Headless Edge 雙分頁平行探測</small></li>
+        <li><strong>Qwen3-ASR 1.7B</strong><small>自動暫停本機 LLM，備援 Whisper</small></li>
+        <li><strong>4 層自癒＋5 分鐘 SLA</strong><small>三家強模型額度自動輪替</small></li>
+      </ul>
+      <div class="hero-links">
+        <a class="cta" href="https://github.com/poyen-tseng/google-meet-assistant/blob/main/docs/production.md">開啟完整 Markdown 重建手冊</a>
+        <a href="index.html">← 版本總索引</a>
+        <a href="pi-lite.html">對照簡易版（Pi 4B）</a>
+      </div>
+    </div>
+
+    <!-- SECTION 1: END-TO-END LIFECYCLE -->
+    <section id="lifecycle" aria-labelledby="lifecycle-title">
+      <h2 id="lifecycle-title">一、端到端工作流：從零開始 → 加入 → 會議中 → 退出 → 送達 LINE</h2>
+      <p class="lead">整場會議生命週期由本機常駐狀態機 <code>meet_watcher.py</code> 驅動（<code>IDLE → STARTING → IN_MEETING → ENDING → IDLE/COOLDOWN</code>），結合實體 Edge、本機橋接器與 OpenBot 多代理無縫銜接。</p>
+
+      <div class="panel">
+        <figure class="route">
+          <figcaption>全流程五階段管線</figcaption>
+          <ol class="chain" role="list">
+            <li class="node start">
+              <span class="tag">階段 0｜IDLE</span>
+              <strong>0 Token 雙大廳巡檢</strong>
+              <small>每 60 秒用 Headless Edge 雙分頁平行檢查優先清單；純程式解析真人數，滿 2 人依「人數多 → 順位前」擇一。</small>
+            </li>
+            <li class="node">
+              <span class="tag">階段 1｜STARTING</span>
+              <strong>WMI 啟服＋實體入會</strong>
+              <small>依序啟動 Bridge <code>:18765</code>、Qwen3-ASR（先暫停本機 LLM）與實體不靜音 Edge <code>:18767</code>；小助手截圖確認無彈窗阻擋。</small>
+            </li>
+            <li class="node">
+              <span class="tag">階段 2｜IN_MEETING</span>
+              <strong>三源筆記＋即時回覆</strong>
+              <small>每 3 分鐘有新內容才送 <code>notes.tick</code> 整理圖文筆記；每 15 分鐘自動產 Word；被喚醒時 JEV 觸發聊天室回覆。</small>
+            </li>
+            <li class="node">
+              <span class="tag">階段 3｜ENDING</span>
+              <strong>雙重離會＋智慧改名</strong>
+              <small>通話內少於 2 人再經大廳複查確認離會；Edge 退出，小助手補尾段並依主要報告人同步改名 <code>YYYY-MM-DD_會議筆記_人名</code>。</small>
+            </li>
+            <li class="node end">
+              <span class="tag">階段 4｜5 分鐘 SLA</span>
+              <strong>LINE 傳檔＋歸還 GPU</strong>
+              <small>優先交棒 <code>send_meeting_word_line.py</code> 背景傳送 Word（鎖屏可用），寫入 <code>line_sent.txt</code>，停服務並自動重啟本機 LLM。</small>
+            </li>
+          </ol>
+          <p class="under">離會後僅針對「剛結束的會議室」套用 120 秒個別冷卻（<code>url_cooldown_until</code>）；若監聽清單還有另一場會議，系統立刻回到 <code>IDLE</code> 巡檢另一場。</p>
+        </figure>
+      </div>
+
+      <div class="panel">
+        <figure class="route amber">
+          <figcaption>會後 5 分鐘 LINE 送達 SLA 與三層保險絲（以 watcher log 出現 <code>-&gt; ENDING</code> 起算）</figcaption>
+          <div class="sla-grid">
+            <div class="sla-box">
+              <div class="time">T + 0 秒</div>
+              <strong>離會與 <code>meet.end</code></strong>
+              <p>Watcher 叫 Edge 離會、發出 <code>meet.end</code>，並排定 T+210 秒備援計時器。</p>
+            </div>
+            <div class="sla-box">
+              <div class="time">T + 0 ~ 2 分鐘</div>
+              <strong>主路線快速交棒</strong>
+              <p>會議小助手補尾段、依報告人改名、<strong>先交棒 LINE 傳送</strong>執行 <code>--source line_agent</code>，再停背景服務。</p>
+            </div>
+            <div class="sla-box warn">
+              <div class="time">T + 3.5 分鐘（保險絲）</div>
+              <strong>Watcher 自動補傳</strong>
+              <p>若尚未送出，Watcher 自動背景執行 <code>--source watcher_fallback</code>（共用防重鎖絕不重複傳）；T+4 分鐘逾時強制停服。</p>
+            </div>
+            <div class="sla-box warn">
+              <div class="time">T + 5 分鐘（維護者接管）</div>
+              <strong>系統維護直接補傳並追修</strong>
+              <p>巡檢發現未寫入 <code>line_sent.txt</code>，不等隊友直接跑 <code>--source maintainer</code>，工具壞掉立刻叫 Line 控制者修復。</p>
+            </div>
+          </div>
+          <p class="under"><strong>三道防重複鎖（<code>send_meeting_word_line.py</code>）</strong>：① <code>line_sent.txt</code> 檔名登記＋90 分鐘近傳保護；② 檔案互斥鎖 <code>line_send.lock</code>（<code>O_EXCL</code>，600 秒陳鎖自清）；③ 嚴格結束碼判讀（<code>0</code> 成功登記、<code>4</code> 確定未送出等 15 秒重試一次、<code>6</code> 可能已送出但未確認則登記且<strong>禁止重傳</strong>）。</p>
+        </figure>
+      </div>
+    </section>
+
+    <!-- SECTION 2: 6 AGENTS + AVATARS -->
+    <section id="agents" aria-labelledby="agents-title">
+      <h2 id="agents-title">二、六大 OpenBot 代理編制與頭像圖示規格</h2>
+      <p class="lead">六位代理統一歸類於 OpenBot 側邊欄群組 <strong>「Google Meet 助理系統」</strong>，全體開啟 <code>Full</code> 權限、<code>Computer Use</code> 與三家強模型自動備援。頭像採用 <strong>512×512 PNG 三色識別系統</strong>：深森林綠 <code>#166534</code> 代表會議核心流程、深皇室紫 <code>#6B307E</code> 區隔群組雙向控制入口、LINE 品牌綠 <code>#06C755</code> 代表底層 LINE 帳號工具。</p>
+
+      <div class="agent-grid">
+        <!-- Agent 1 -->
+        <article class="agent-card">
+          <svg class="avatar-svg" viewBox="0 0 512 512" role="img" aria-label="Meet助理系統維護頭像：深綠底白字維護">
+            <rect width="512" height="512" fill="#166534"/>
+            <text x="256" y="324" text-anchor="middle" fill="#FFFFFF" font-size="196" font-weight="800" font-family="'Microsoft JhengHei','Noto Sans TC',sans-serif">維護</text>
+          </svg>
+          <div>
+            <div class="agent-head">
+              <h3>Meet助理｜系統維護</h3>
+              <span class="swatch"><i style="background:#166534"></i>#166534</span>
+            </div>
+            <p class="agent-title">監聽系統維護、4 層自動巡檢自癒與額度切換總管</p>
+            <ul class="agent-meta">
+              <li><b>頭像檔：</b><code>avatars\avatar_maint.png</code>（512×512 RGB）</li>
+              <li><b>主力／備援：</b>Claude Opus 5.5 (high) → GPT-6.3 Astra → Gemini 4 Neon</li>
+              <li><b>核心任務：</b>每 3 分鐘經 <code>meet_health_gate.cmd</code> 巡檢系統、視覺抽查投影片、會後 5 分鐘補傳 LINE、修本機腳本、追修隊友並替額度耗盡隊友換強模型。</li>
+              <li><b>Skills：</b><code>工作流嚴格格式回覆</code>、<code>Meet 筆記 Word 匯出</code></li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- Agent 2 -->
+        <article class="agent-card">
+          <svg class="avatar-svg" viewBox="0 0 512 512" role="img" aria-label="Meet助理會議小助手頭像：深綠底白字助手">
+            <rect width="512" height="512" fill="#166534"/>
+            <text x="256" y="324" text-anchor="middle" fill="#FFFFFF" font-size="196" font-weight="800" font-family="'Microsoft JhengHei','Noto Sans TC',sans-serif">助手</text>
+          </svg>
+          <div>
+            <div class="agent-head">
+              <h3>Meet助理｜會議小助手</h3>
+              <span class="swatch"><i style="background:#166534"></i>#166534</span>
+            </div>
+            <p class="agent-title">入會截圖驗證、分段圖文筆記、聊天室即時回覆與會後改名</p>
+            <ul class="agent-meta">
+              <li><b>頭像檔：</b><code>avatars\avatar_assistant.png</code>（512×512 RGB）</li>
+              <li><b>主力／備援：</b>Claude Opus 5.5 (low) → GPT-6.3 Astra → Gemini 4 Neon</li>
+              <li><b>核心任務：</b>接收 4 種 Webhook（<code>meet.start</code> / <code>notes.tick</code> / <code>jev.trigger</code> / <code>meet.end</code>），寫入 Google Drive 筆記、讀圖嵌入投影片、透過 <code>:18767/chat</code> 回覆提問、改名後交棒 LINE 傳送。</li>
+              <li><b>Skills：</b><code>Google Meet join verification</code>、<code>LINE 群組檔案傳送</code></li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- Agent 3 -->
+        <article class="agent-card">
+          <svg class="avatar-svg" viewBox="0 0 512 512" role="img" aria-label="Meet助理Word輸出頭像：深綠底白字Word">
+            <rect width="512" height="512" fill="#166534"/>
+            <text x="256" y="315" text-anchor="middle" fill="#FFFFFF" font-size="168" font-weight="800" font-family="'Segoe UI','Noto Sans TC',sans-serif">Word</text>
+          </svg>
+          <div>
+            <div class="agent-head">
+              <h3>Meet助理｜Word輸出</h3>
+              <span class="swatch"><i style="background:#166534"></i>#166534</span>
+            </div>
+            <p class="agent-title">會議中每 15 分鐘定時轉出內嵌圖片 Word 檔（手動模式備用）</p>
+            <ul class="agent-meta">
+              <li><b>頭像檔：</b><code>avatars\avatar_word.png</code>（512×512 RGB）</li>
+              <li><b>主力／備援：</b>Claude Opus 5.5 (low) → GPT-6.3 Astra → Gemini 4 Neon</li>
+              <li><b>核心任務：</b>執行 <code>export_word.ps1</code> 呼叫 <code>MeetNotesToWord.exe</code>；偵測 <code>NO_MEETING</code> 時自動停用自身排程；全自動模式改由 Watcher 每 15 分鐘直接執行以省 Token。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- Agent 4 -->
+        <article class="agent-card">
+          <svg class="avatar-svg" viewBox="0 0 512 512" role="img" aria-label="Meet助理LINE傳送頭像：深綠底雙行白字LINE傳送">
+            <rect width="512" height="512" fill="#166534"/>
+            <text x="256" y="218" text-anchor="middle" fill="#FFFFFF" font-size="132" font-weight="800" font-family="'Segoe UI','Noto Sans TC',sans-serif">LINE</text>
+            <text x="256" y="388" text-anchor="middle" fill="#FFFFFF" font-size="146" font-weight="800" font-family="'Microsoft JhengHei','Noto Sans TC',sans-serif">傳送</text>
+          </svg>
+          <div>
+            <div class="agent-head">
+              <h3>Meet助理｜LINE傳送</h3>
+              <span class="swatch"><i style="background:#166534"></i>#166534</span>
+            </div>
+            <p class="agent-title">會後單次自動將改名 Word 筆記送達授權 LINE 群組</p>
+            <ul class="agent-meta">
+              <li><b>頭像檔：</b><code>avatars\avatar_line_send_wordmark.png</code>（512×512 RGB）</li>
+              <li><b>主力／備援：</b>Gemini 4 Neon (medium) → GPT-6.3 Astra → Claude Opus 5.5</li>
+              <li><b>核心任務：</b>由 <code>meet.end</code> 或手動結束 Workflow 觸發，已獲授權免二次確認，直接跑 <code>send_meeting_word_line.py --source line_agent</code>；工具異常即同時通報 Line 控制者與系統維護。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- Agent 5 -->
+        <article class="agent-card purple-card">
+          <svg class="avatar-svg" viewBox="0 0 512 512" role="img" aria-label="Meet助理LINE控制者頭像：深紫底雙行白字LINE控制">
+            <rect width="512" height="512" fill="#6B307E"/>
+            <text x="256" y="218" text-anchor="middle" fill="#FFFFFF" font-size="132" font-weight="800" font-family="'Segoe UI','Noto Sans TC',sans-serif">LINE</text>
+            <text x="256" y="388" text-anchor="middle" fill="#FFFFFF" font-size="146" font-weight="800" font-family="'Microsoft JhengHei','Noto Sans TC',sans-serif">控制</text>
+          </svg>
+          <div>
+            <div class="agent-head">
+              <h3>Meet助理｜LINE控制者</h3>
+              <span class="swatch"><i style="background:#6B307E"></i>#6B307E</span>
+            </div>
+            <p class="agent-title">LINE 群組 @ 狀態／筆記／設定指令處理與安全派工中樞</p>
+            <ul class="agent-meta">
+              <li><b>頭像檔：</b><code>avatars\avatar_line_control_wordmark.png</code>（512×512 RGB）</li>
+              <li><b>主力／備援：</b>GPT-6.3 Astra (medium) → Claude Opus 5.5 → Gemini 4 Neon</li>
+              <li><b>核心任務：</b>維護 <code>meet_line_controller.py</code>，並接收 <code>line.agent.request</code> Webhook，經 <code>line_dispatch_result.py</code> 雙重驗證白名單後將 LINE 請求派給指定 OpenBot 代理再原子發布結果。</li>
+            </ul>
+          </div>
+        </article>
+
+        <!-- Agent 6 -->
+        <article class="agent-card line-card">
+          <svg class="avatar-svg" viewBox="0 0 512 512" role="img" aria-label="Line控制者頭像：LINE品牌綠圓角白色對話氣泡">
+            <rect width="512" height="512" rx="112" fill="#06C755"/>
+            <path fill="#FFFFFF" d="M256 96C146 96 56 168 56 256c0 79 71 145 167 157 6 1 15 4 17 9 2 5 1 12 1 17l-3 17c-1 5-4 19 17 11 21-9 112-66 153-113 28-31 48-61 48-98 0-88-90-160-200-160z"/>
+            <text x="256" y="294" text-anchor="middle" fill="#06C755" font-size="108" font-weight="900" font-family="'Segoe UI',Arial,sans-serif">LINE</text>
+          </svg>
+          <div>
+            <div class="agent-head">
+              <h3>Line控制者</h3>
+              <span class="swatch"><i style="background:#06C755"></i>#06C755</span>
+            </div>
+            <p class="agent-title">底層原生 Windows LINE 桌面操作與 <code>line-re-live</code> 工具維護</p>
+            <ul class="agent-meta">
+              <li><b>頭像檔：</b><code>line-avatar.png</code>（512×512 RGBA 官方品牌圖示）</li>
+              <li><b>主力／備援：</b>GPT-6.3 Astra (medium) → Claude Opus 5.5 → Gemini 4 Neon</li>
+              <li><b>核心任務：</b>維護 <code>line-re-live</code>（記憶體讀取＋<code>cua-driver</code> UIA 鎖屏傳檔）、<code>LineGroupBotDaemon</code> 常駐排程，以及修復所有 LINE 自動化異常。</li>
+              <li><b>Skills：</b><code>linejs 登入與收發</code>、<code>Windows LINE 按讚</code></li>
+            </ul>
+          </div>
+        </article>
+      </div>
+
+      <details>
+        <summary>如何於新電腦重現這 6 顆 OpenBot 頭像圖示？</summary>
+        <p>完整重建手冊 <a href="https://github.com/poyen-tseng/google-meet-assistant/blob/main/docs/production.md#32-openbot-agent-%E9%A0%AD%E5%83%8F%E5%9C%96%E7%A4%BA%E8%A6%8F%E6%A0%BC%E8%88%87%E9%87%8D%E5%BB%BA%E8%85%B3%E6%9C%AC"><code>docs/production.md §3.2</code></a> 附有可直接執行的 Python Pillow 產生腳本，可一鍵輸出 5 顆精確色碼（<code>#166534</code> 與 <code>#6B307E</code>）與微軟正黑體／Segoe UI 粗體字標的 512×512 RGB PNG；<code>Line控制者</code> 則依 <code>Bot 頭像設定</code> Skill 取得 LINE 官方 512×512 PNG，再透過 <code>openbot.update_profile(avatarPath=...)</code> 或設定頁上傳套用。</p>
+      </details>
+    </section>
+
+    <!-- SECTION 3: THREE-SOURCE FUSION & EVENTS -->
+    <section id="fusion" aria-labelledby="fusion-title">
+      <h2 id="fusion-title">三、會議中三源融合、GPU 互斥與四大事件</h2>
+      <p class="lead">會議進行時，系統同時結合「本地 GPU 高精度語音轉錄」、「Meet 字幕發言人姓名」與「去重簡報截圖」，全部匯聚至本機橋接器 <code>http://127.0.0.1:18765</code>，再以帶 HMAC-SHA256 簽章的 Webhook 精準驅動會議小助手。</p>
+
+      <figure class="panel">
+        <figcaption>三種輸入來源 → 本機橋接器融合 → 兩種即時輸出</figcaption>
+        <ul class="inputs" role="list">
+          <li class="node">
+            <strong>Meet 即時字幕（v9 Observer）</strong>
+            <small>提供真實發言者姓名（10 秒 <code>speaker_hint</code>）與 ASR 斷線超過 20 秒時的自動備援文字；內建 Caption Guard 與防凍結 keepalive。</small>
+          </li>
+          <li class="node">
+            <strong>本機 Qwen3-ASR 1.7B</strong>
+            <small>WASAPI Loopback 錄取實體 Edge 輸出音訊＋OpenCC 繁體轉換＋領域術語表；開會先暫停本機 LLM 釋放 GPU，失敗自動降級 <code>faster-whisper</code>。</small>
+          </li>
+          <li class="node">
+            <strong>分享畫面投影片截圖</strong>
+            <small>每段筆記開始時拉起 <code>slide_wanted</code>；抓主共享 <code>&lt;video&gt;</code> 以 160×90 縮圖差異（≥0.05%）去重，存為 <code>slides/HHMMSS.jpg</code>。</small>
+          </li>
+        </ul>
+        <div class="feeds" aria-hidden="true"></div>
+        <div class="node core">
+          <strong>本機核心橋接器 <code>meet_bridge.py</code>（<code>127.0.0.1:18765</code>）</strong>
+          <small>文字／講者融合 · 進度游標 <code>notes_cursor.json</code> · TypeSafe JEV 意圖判斷 · 自動建立「雙擊我以輸出word」捷徑 · 4 種 HMAC 簽章格式自適配</small>
+        </div>
+        <div class="fork outputs">
+          <div class="branch">
+            <h3>圖文筆記更新（每 3 分鐘）</h3>
+            <p>僅當有新字幕或未送截圖時發送 <code>notes.tick</code>。小助手先視覺檢視截圖排除黑畫面／彈窗，再將時間軸重點、決議、待辦與相對路徑圖檔附加至 Google Drive <code>會議筆記.md</code>；Watcher 另每 15 分鐘背景轉出 <code>.docx</code>。</p>
+          </div>
+          <div class="branch task">
+            <h3>Meet 聊天室即時回覆（JEV 觸發）</h3>
+            <p>每句發言經防抖送交 <code>jev-1.13.0</code> 評估喚醒機率（<code>noul ≥ 0.70</code> 含點名／15 秒延續，或 <code>≥ 0.85</code> 高信心提問）。達標發 <code>jev.trigger</code>，小助手經 <code>POST :18767/chat</code> 直接於公開聊天室回覆 1–3 句。</p>
+          </div>
+        </div>
+      </figure>
+
+      <details>
+        <summary>OpenBot 會議小助手接收的四種 Webhook 事件與兩條手動 Workflow</summary>
+        <table class="events" aria-label="會議事件對照">
+          <tbody>
+            <tr><th scope="row"><code>meet.start</code></th><td>通知小助手系統已由實體 Edge（<code>joinBackend=edge</code>）入會；小助手查 <code>:18767/status</code> 並用 <code>computer_use</code> 截圖實查畫面無彈窗才回報入會。</td></tr>
+            <tr><th scope="row"><code>notes.tick</code></th><td>每 180 秒有新字幕或新投影片才觸發；整理重點與已驗圖的 <code>slides/*.jpg</code> 寫入 <code>會議筆記.md</code>，正常完成靜默結束（<code>routine_no_update</code>）。</td></tr>
+            <tr><th scope="row"><code>jev.trigger</code></th><td>附帶當前提問與近 8 句對話上下文；小助手以 <code>POST :18767/chat</code> 直接在 Meet 公開聊天室回覆，完成後靜默結束。</td></tr>
+            <tr><th scope="row"><code>meet.end</code></th><td>2 分鐘內補齊最後字幕 → <code>rename_meeting_notes.ps1</code> 依報告人改名 → 立刻交辦 <code>LINE傳送</code> → 停止 Whisper（自動恢復本機 LLM）與 Bridge。</td></tr>
+            <tr><th scope="row">手動啟動／結束 Workflow</th><td>除 24/7 自動 Watcher 外，OpenBot 內建「啟動 Meet 小助手」（系統維護啟動檢查 → <code>READY</code> 條件分流 → 小助手確認）與「結束 Meet 小助手」（小助手 → 系統維護轉檔改名停服 → LINE 傳送），供人工介入使用。</td></tr>
+          </tbody>
+        </table>
+      </details>
+    </section>
+
+    <!-- SECTION 4: 4-LAYER SELF-HEALING -->
+    <section id="self-heal" aria-labelledby="heal-title">
+      <h2 id="heal-title">四、Workflow 與系統的四層自我維修機制</h2>
+      <p class="lead">系統不依賴人工盯盤：透過「OS 層自動拉起 → 3 分鐘 0 Token 節流閘門 → 系統維護者主動巡檢與跨代理追修 → 三家強模型額度自動切換」，實現開會不中斷、會後不漏傳、額度不卡死。</p>
+
+      <div class="heal-layers">
+        <article class="heal-card l1">
+          <span class="lvl">第一層｜OS 與程式層自動復原（0 Token）</span>
+          <h3>基礎服務不死、斷線自救與自動降級</h3>
+          <ul>
+            <li><b>Watcher 雙重看門狗：</b>Windows 排程 <code>GoogleMeetWatcher_Watchdog</code> 每 5 分鐘跑 <code>start_watcher.ps1 -Ensure</code>（心跳逾 300 秒或重複實例自動清理重啟）＋開機 <code>.vbs</code>。</li>
+            <li><b>Edge 通話自救：</b>每 5 秒清除遮擋彈窗（<code>clear_blocking_dialog</code>）、被踢出採指數退避重連、遺失 Observer 自動重注、字幕關閉每 15 秒自動重開。</li>
+            <li><b>雙級語音降級：</b>Qwen3-ASR 異常自動切換 <code>faster-whisper</code>（GPU → CPU）；ASR 斷線逾 20 秒橋接器自動改用 Meet 字幕。</li>
+            <li><b>會後補傳保險絲：</b>Watcher 於 T+3.5 分鐘自動背景執行 <code>send_meeting_word_line.py --source watcher_fallback</code>。</li>
+          </ul>
+        </article>
+
+        <article class="heal-card l2">
+          <span class="lvl">第二層｜前置健康門檻閘門（每 3 分鐘，0 Token 節流）</span>
+          <h3><code>meet_health_gate.cmd</code> 精準喚醒</h3>
+          <ul>
+            <li>排程「Meet 系統巡檢」每 3 分鐘執行前置腳本 <code>meet_health_check.py --gate</code>，回傳 <code>{"wakeAgent": true|false}</code>，沒事完全不消耗 AI Token。</li>
+            <li><b><code>in_meeting</code>（開會中）：</b>約每 <b>10 分鐘</b>（570 秒）喚醒一次，或出現<b>新問題簽名</b>立刻喚醒。</li>
+            <li><b><code>post_meeting</code>（會後 90 分鐘內）：</b>僅在有問題時喚醒；新問題立刻喚醒，同問題最多每 15 分鐘一次。</li>
+            <li><b><code>idle</code>（閒置中）：</b>僅在 Watcher 心跳失聯（> 180 秒）時喚醒，每小時最多一次。</li>
+          </ul>
+        </article>
+
+        <article class="heal-card l3">
+          <span class="lvl">第三層｜系統維護主動巡檢、驗圖與跨代理追修</span>
+          <h3>發現即修、追到好絕不擱置</h3>
+          <ul>
+            <li><b>開會中必做視覺抽查：</b>即使無告警也開圖檢視最新 <code>slides/*.jpg</code>（排黑屏／彈窗）並讀 <code>會議筆記.md</code> 尾端確認內容持續更新。</li>
+            <li><b>超過 5 分鐘 LINE 強制接管：</b>不等隊友直接執行 <code>send_meeting_word_line.py --source maintainer</code>；工具壞掉即刻交由 <code>Line控制者</code> 修復再重傳。</li>
+            <li><b>程式自修與隊友追修：</b>本機腳本 Bug 自行修復並重跑健檢驗證；屬隊友權責（筆記／LINE 傳送／Word）以 <code>openbot.send_message(expectsReply=true)</code> 附證據追修到好。</li>
+            <li><b>零雜訊通知：</b>全正常時呼叫 <code>routine_no_update</code> 靜默；僅在修復、換模、補傳或需人類介入（如重登帳號）時回報。</li>
+          </ul>
+        </article>
+
+        <article class="heal-card l4">
+          <span class="lvl">第四層｜全隊模型額度巡檢與同等強模型輪替</span>
+          <h3>嚴禁降級弱模型的跨供應商自癒</h3>
+          <ul>
+            <li><b>被動自動備援：</b>全體 6 位代理預設開啟 <code>backupModels.automatic = true</code>，橫跨 Claude / Codex / Antigravity 三大供應商。</li>
+            <li><b>主動額度巡檢：</b>維護者每次被喚醒皆以 <code>list_agents</code>／<code>read_agent</code> 逐一檢查其餘 5 位隊友的 <code>usageLimitReturn</code> 與執行狀態。</li>
+            <li><b>同等強模型切換：</b>任一隊友額度耗盡時，立即以 <code>update_profile</code> 改用另一家同等強模型（僅限 <code>claude-opus-5-5</code> / <code>gpt-6.3-astra</code> / <code>gemini-4-neon</code>，<b>明文禁止換成弱模型或免費模型</b>），驗證後重派卡住任務。</li>
+          </ul>
+        </article>
+      </div>
+
+      <details>
+        <summary><code>meet_health_check.py</code> 涵蓋的 9 大自動健檢項目</summary>
+        <table class="events" aria-label="健康檢查項目">
+          <tbody>
+            <tr><th scope="row">1. Watcher 心跳</th><td>檢查 <code>meet_watcher_status.json</code> 更新時間是否超過 180 秒。</td></tr>
+            <tr><th scope="row">2. Bridge 與日誌</th><td>檢查 <code>:18765/health</code>、<code>notes_file</code> 是否在 Google Drive <code>notes_root</code>、Word 捷徑存在性、近 15 分鐘 log 錯誤。</td></tr>
+            <tr><th scope="row">3. Qwen3 ASR 狀態</th><td>開會逾 5 分鐘確認 <code>transcript_source == "whisper"</code> 且 <code>backend == "qwen3"</code>（未落入備援）。</td></tr>
+            <tr><th scope="row">4. Edge 通話與彈窗</th><td>檢查 <code>:18767/status</code> 為 <code>in_call</code>、無 <code>blocking_dialog</code>、Observer active、字幕開啟。</td></tr>
+            <tr><th scope="row">5. 投影片截圖</th><td>有人簡報時 10 分鐘內須有新截圖；會後比對截圖檔數與筆記引用數（避免截了卻沒放進筆記）。</td></tr>
+            <tr><th scope="row">6. 筆記新鮮度</th><td>開會逾 12 分鐘確認 <code>會議筆記.md</code> 存在且 12 分鐘內有更新；會後 3 分鐘內確認有筆記。</td></tr>
+            <tr><th scope="row">7. Word 轉檔與改名</th><td>檢查會中每 15 分鐘自動 <code>export_word</code> 錯誤；會後逾 5 分鐘須完成 <code>YYYY-MM-DD_會議筆記_*.docx</code> 改名。</td></tr>
+            <tr><th scope="row">8. 5 分鐘 LINE SLA</th><td>檢查 <code>line_sent.txt</code> 是否存在且於 <code>-&gt; ENDING</code> 後 5 分鐘內寫入，並檢查 <code>line_send.log</code> 失敗紀錄。</td></tr>
+            <tr><th scope="row">9. 隊友額度健康</th><td>由系統維護者巡檢全隊 <code>usageLimitReturn</code> 與卡住狀態並執行跨供應商強模型切換。</td></tr>
+          </tbody>
+        </table>
+      </details>
+    </section>
+
+    <!-- SECTION 5: LINE CONTROL & DISPATCH -->
+    <section id="line" aria-labelledby="line-title">
+      <h2 id="line-title">五、LINE 雙向控制與 OpenBot 跨代理派工</h2>
+      <p class="lead">由開機常駐工作排程 <code>LineGroupBotDaemon</code>（每 2 秒輪詢）驅動原生 Windows LINE 桌面版（<code>line-re-live</code>），在鎖屏下仍可穩定收訊與傳檔，並將同一個群組 <code>@</code> 入口安全分流為兩條路徑。</p>
+
+      <figure class="panel">
+        <figcaption>同一個 @ 入口，嚴格權限驗證後的雙路徑處理</figcaption>
+        <ol class="chain" role="list">
+          <li class="node start">
+            <strong>授權群組 @Bot</strong>
+            <small>僅接受授權成員（<code>line_commanders</code> / <code>admins</code>）且具真實 LINE <code>MENTION</code> 中繼資料的訊息。</small>
+          </li>
+          <li class="node">
+            <strong>讀取桌面 LINE 快取</strong>
+            <small><code>line-re-live</code> 以唯讀 <code>ReadProcessMemory</code> 取得新訊息並依 <code>groupbot_state.json</code> 去重。</small>
+          </li>
+        </ol>
+        <div class="node decision"><strong>核對 Room MID、Sender MID 與指令語法後分流</strong><small>未授權群組、未授權成員或未真實 @ 標記一律靜默忽略</small></div>
+        <div class="fork">
+          <div class="branch">
+            <h3>路徑 A｜Meet 群組即時控制</h3>
+            <blockquote>「@小助手 傳給我最新 Word 筆記」／「把第 1 順位會議改為 xxx」</blockquote>
+            <ol class="stack" role="list">
+              <li class="node"><strong>收集即時狀態與筆記</strong><small><code>meet_line_controller.py</code> 彙整設定檔、Watcher、Whisper、Bridge <code>/health</code>、可用日期與最新筆記尾段（3,000 字）。</small></li>
+              <li class="node"><strong>AI 輸出受限 JSON 動作</strong><small>強制只回傳 <code>{"actions":[...]}</code>（≤5 動作）：<code>send_text</code>、<code>send_meet_notes</code>、<code>set_meeting_url</code>、<code>set_assistant_name</code>。</small></li>
+              <li class="node"><strong>本機驗證參數並執行</strong><small>正規驗 Meet 代碼、UTF-8 無 BOM 寫設定、過期 Word 自動重轉並複製至 <code>staged_notes</code> 傳送。</small></li>
+            </ol>
+          </div>
+          <div class="branch purple">
+            <h3>路徑 B｜指定 OpenBot 代理派工</h3>
+            <blockquote>「@Bot 交給 OpenBot 系統維護：目前各會議室狀態？」</blockquote>
+            <ol class="stack" role="list">
+              <li class="node"><strong>去重請求與 HMAC Webhook</strong><small><code>openbot_dispatch.py</code> 以 <code>sha256(room+msg)[:32]</code> 寫入 <code>&lt;id&gt;.request.json</code>（不含群組資訊），發送 <code>line.agent.request</code>。</small></li>
+              <li class="node"><strong>LINE 控制者核對白名單轉交</strong><small><code>line_dispatch_result.py inspect</code> 雙重比對，僅允許 5 位固定別名（系統維護／會議小助手／LINE控制者／Word輸出／LINE傳送），轉發且禁越權。</small></li>
+              <li class="node"><strong>驗寄件者原子發布結果</strong><small>收到原指派代理回覆後，<code>publish --sender</code> 驗證來源並以硬連結寫入 <code>&lt;id&gt;.result.json</code>（純文字 ≤300 字，無秘密與內部 ID）。</small></li>
+            </ol>
+          </div>
+        </div>
+        <div class="join" aria-hidden="true"></div>
+        <div class="merge">cua-driver UIA ＋ Win32 WM_SETTEXT/IDOK 核對聊天室送回原群組（Windows 鎖屏照常生效）</div>
+      </figure>
+
+      <details>
+        <summary>Windows 原生 LINE 自動化安全與防撞規則</summary>
+        <ul>
+          <li><b>鎖屏傳文字與傳檔：</b>透過 UI Automation Value Pattern 與 Win32 選檔對話框訊息運作，不需要螢幕解鎖或搶前景視窗。</li>
+          <li><b>按讚安全保護（<code>Windows LINE 按讚</code> Skill）：</b>因 LINE 按讚按鈕必須真實滑鼠懸停才出現，程式只在螢幕已解鎖且使用者閒置超過 30 秒時執行並立即歸位游標；鎖定或有人操作電腦時直接跳過記錄。</li>
+          <li><b>單次送達保證：</b><code>openbot_dispatch.py</code> 輪詢到結果檔後先將狀態持久化為 <code>sending</code> 再送出，崩潰也不重複回傳；逾時（預設 1800 秒）僅發送一次逾時通知。</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- SECTION 6: REBUILD BLUEPRINT -->
+    <section id="rebuild" aria-labelledby="rebuild-title">
+      <h2 id="rebuild-title">六、全新 OpenBot 電腦從零重建藍圖</h2>
+      <p class="lead">只要準備一台裝有 Windows 10/11 與 OpenBot 的電腦，依下方規格與七步驟即可完整重建本系統（詳細去敏設定範本與頭像腳本請見 <a href="https://github.com/poyen-tseng/google-meet-assistant/blob/main/docs/production.md"><code>docs/production.md</code></a>）。</p>
+
+      <div class="panel">
+        <table class="events" aria-label="重建環境規格">
+          <tbody>
+            <tr><th scope="row">硬體與作業系統</th><td>Windows 10/11（64 位元）＋ NVIDIA GPU（建議 ≥ 12–16 GB VRAM、CUDA 12.8；無 GPU 時自動降級 <code>faster-whisper</code> CPU int8）。</td></tr>
+            <tr><th scope="row">必備軟體</th><td>OpenBot（啟用 Computer Use 與 3 家強模型供應商）、Microsoft Edge、Microsoft Word、Google Drive 桌面版、Windows 版 LINE（開自動登入）、Python 3.12、PowerShell 7、<code>cua-driver</code>。</td></tr>
+            <tr><th scope="row">三大 Python 環境</th><td>① <code>.venv</code>（Playwright / psutil / PyAudioWPatch / typesafe-sdk / faster-whisper / CUDA runtime）；② <code>.venv_qwen</code>（PyTorch cu128 / <code>qwen-asr</code> / transformers / OpenCC）；③ 系統 Python 3.12（<code>line-re-live</code> / Pillow）。</td></tr>
+            <tr><th scope="row">核心目錄</th><td><code>&lt;OpenBot Shared&gt;\google_meet_assistant\</code>（共用腳本、設定檔與兩個 Edge Profile）、<code>&lt;OpenBot Shared&gt;\line_openbot_dispatch\</code>、<code>&lt;Google Drive&gt;\Google Meet會議筆記\_tools\MeetNotesToWord.exe</code>。</td></tr>
+            <tr><th scope="row">開機常駐排程</th><td><code>GoogleMeetWatcher_Watchdog</code>（登入＋每 5 分鐘 <code>-Ensure</code>）＋ <code>Startup\GoogleMeetWatcher.vbs</code>；<code>LineGroupBotDaemon</code>（登入啟動每 2 秒輪詢）。</td></tr>
+            <tr><th scope="row">密鑰與隱私隔離</th><td><code>OPENBOT_WEBHOOK_SECRET</code> 經 <code>set_webhook_secret.ps1</code> 從剪貼簿寫入使用者環境變數；<code>TYPESAFE_API_KEY</code> 存 OpenBot Vault；<code>meet_config.json</code> 與 <code>bot_config.json</code> 僅留本機，絕不提交 Git。</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <details open>
+        <summary>七步重建與六關驗收清單</summary>
+        <ol>
+          <li><b>安裝基礎環境：</b>完成 Windows 軟體、CUDA 驅動、Python 3.12、OpenBot、Edge、Word、Google Drive 與 LINE 安裝。</li>
+          <li><b>建置 Python 虛擬環境與模型：</b>建立 <code>.venv</code> 與 <code>.venv_qwen</code>，下載 <code>Qwen3-ASR-1.7B</code> 權重，部署 <code>google_meet_assistant</code> 腳本、<code>MeetNotesToWord.exe</code> 與 <code>line-re-live</code>。</li>
+          <li><b>建立去敏設定檔：</b>依範本填寫本機 <code>meet_config.json</code> 與 <code>bot_config.json</code>（會議清單、筆記根目錄、授權群組與指揮官 MID、派工目標）。</li>
+          <li><b>登入專屬設定檔與寫入密鑰：</b>分別登入 <code>watcher_edge_profile</code> 與 <code>edge_meet_profile</code>；用 <code>set_webhook_secret.ps1</code> 寫入簽章密鑰並存入 Vault 金鑰。</li>
+          <li><b>建置 6 位代理、頭像、排程與 Workflow：</b>建立「Google Meet 助理系統」側邊欄群組與 6 代理、產生並套用 512×512 三色頭像、寫入各 <code>AGENTS.md</code>、安裝 7 個 Local Skills、建立 2 條 Webhook＋巡檢閘門排程＋2 條手動 Workflow。</li>
+          <li><b>註冊開機看門狗與 LINE 常駐：</b>執行 <code>install_watcher_autostart.ps1</code> 並註冊 <code>LineGroupBotDaemon</code> 排程。</li>
+          <li><b>完成六關驗收：</b>① <code>start_watcher.ps1 -Once</code> 探測大廳 → ② <code>POST /test-webhook</code> 驗簽章 → ③ <code>meet_health_check.py --gate</code> 驗閘門 → ④ LINE 控制與傳檔 <code>--dry-run</code> → ⑤ 授權測試群組驗 <code>幫我問系統維護</code> 派工 → ⑥ 2 位真人實測 5 分鐘入會、簡報截圖、聊天室回覆、離會改名、5 分鐘內送達 LINE 且本機 LLM 自動恢復。</li>
+        </ol>
+      </details>
+
+      <div class="cta-bar">
+        <div>
+          <strong>準備在新電腦動手重建？</strong>
+          <p>完整去敏 JSON 範本、Pillow 頭像產生程式碼、目錄地圖與每一步詳細指令都在 Markdown 手冊中。</p>
+        </div>
+        <a href="https://github.com/poyen-tseng/google-meet-assistant/blob/main/docs/production.md">前往 docs/production.md →</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <span><a href="index.html">← 返回版本總索引</a> · <a href="pi-lite.html">簡易版（Pi 4B）</a></span>
+    <a href="https://github.com/poyen-tseng/google-meet-assistant">GitHub 儲存庫</a>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="OpenBot Google Meet 助理簡易版（Raspberry Pi 4B）三層架構圖解：常駐會議程式、OpenBot Workflow、LINEJS 問答與重建清單。">
+  <title>簡易版｜Raspberry Pi 4B 三層架構｜Google Meet 助理系統</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --meet-bg: #f3f5ee;
+      --meet-paper: #fdfefa;
+      --meet-ink: #192e29;
+      --meet-muted: #475e56;
+      --meet-green: #17604b;
+      --meet-line: #cadace;
+      --meet-soft: #e5f0e7;
+      --meet-blue: #234f73;
+      --meet-sky: #e8f0f8;
+      --meet-dark: #102f28;
+      --meet-accent: #d9f5a8;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+      scroll-padding-top: 104px;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; color: var(--meet-ink); background: var(--meet-bg); line-height: 1.6; }
+    h1, h2, h3, p, figure, blockquote { margin: 0; }
+    h1, h2, h3 { line-height: 1.22; }
+    code { font-family: "Cascadia Code", Consolas, monospace; overflow-wrap: anywhere; }
+    a { color: inherit; text-underline-offset: .22em; }
+    a:focus-visible, summary:focus-visible { outline: 3px solid #20634d; outline-offset: 4px; }
+    .wrap { width: min(1110px, calc(100% - 52px)); margin-inline: auto; }
+    .topbar { position: sticky; top: 0; z-index: 2; background: var(--meet-bg); border-bottom: 1px solid var(--meet-line); }
+    .credits { padding-top: 9px; color: var(--meet-muted); font-size: .8rem; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 14px; }
+    .credits .switch a { color: var(--meet-green); font-weight: 700; text-decoration: none; }
+    .credits .switch a:hover { text-decoration: underline; }
+    .top { min-height: 58px; display: flex; justify-content: space-between; align-items: center; gap: 6px 20px; }
+    .brand { display: inline-flex; gap: 9px; align-items: center; font-weight: 800; text-decoration: none; }
+    .brand::before { content: ""; width: 15px; height: 15px; border: 4px solid var(--meet-accent); background: var(--meet-blue); border-radius: 4px; box-shadow: 0 0 0 1px var(--meet-blue); }
+    nav { display: flex; flex-wrap: wrap; gap: 5px 18px; color: var(--meet-muted); font-size: .88rem; }
+    nav a { text-decoration: none; }
+    nav a:hover { text-decoration: underline; }
+    main { padding-top: 23px; }
+    section { margin-block: 50px; }
+    h2 { font-size: clamp(1.55rem, 3.2vw, 2.1rem); letter-spacing: -.03em; margin-bottom: 15px; }
+    h3 { font-size: 1.08rem; }
+    .hero {
+      border-radius: 22px; color: #f5faf3; padding: clamp(26px, 4.8vw, 52px);
+      background: radial-gradient(ellipse at 100% 0%, #2d628c, transparent 63%), #132c3d;
+    }
+    .hero .eyebrow {
+      display: inline-block; font-size: .8rem; font-weight: 700; padding: 4px 11px;
+      border-radius: 999px; background: rgba(217, 245, 168, .15); color: var(--meet-accent);
+      border: 1px solid rgba(217, 245, 168, .35); margin-bottom: 12px;
+    }
+    .hero h1 { font-size: clamp(2rem, 5.4vw, 3.85rem); letter-spacing: -.04em; }
+    .hero h1 span { color: var(--meet-accent); display: inline-block; }
+    .hero p { font-size: clamp(.98rem, 2vw, 1.12rem); color: #dcebf5; margin-top: 14px; max-width: 760px; }
+    .hero-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+    .hero-links a {
+      font-size: .88rem; font-weight: 700; text-decoration: none; padding: 8px 14px;
+      border-radius: 9px; background: rgba(255, 255, 255, .12); color: #f5faf3;
+      border: 1px solid rgba(255, 255, 255, .25);
+    }
+    .hero-links a:hover { background: rgba(255, 255, 255, .2); }
+    .panel {
+      padding: clamp(16px, 2.5vw, 25px); border: 1px solid var(--meet-line);
+      border-radius: 15px; background: var(--meet-paper);
+    }
+    .route { --route-color: var(--meet-green); --route-fill: var(--meet-soft); }
+    .route + .route { padding-top: 15px; margin-top: 15px; border-top: 1px solid var(--meet-line); }
+    .route.line, .task { --route-color: var(--meet-blue); --route-fill: var(--meet-sky); }
+    figcaption { font-weight: 760; margin-bottom: 10px; }
+    .route figcaption { color: var(--route-color); }
+    .chain, .stack, .outputs { margin: 0; padding: 0; list-style: none; }
+    .chain { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 25px; }
+    .node {
+      position: relative; min-width: 0; padding: 12px 13px; border: 1px solid var(--meet-line);
+      border-radius: 10px; background: #f7faf6; text-align: start;
+    }
+    .node strong { display: block; line-height: 1.35; color: var(--route-color, var(--meet-green)); }
+    .node small { display: block; margin-top: 3px; font-size: .82rem; color: var(--meet-muted); }
+    .chain li + li::before {
+      content: "→"; position: absolute; right: calc(100% + 5px); top: 50%;
+      transform: translateY(-50%); color: var(--route-color, var(--meet-green)); font-weight: 800;
+    }
+    .chain .start, .chain .end { background: var(--route-fill, var(--meet-soft)); }
+    .decision { margin-top: 17px; text-align: center; background: var(--meet-soft); }
+    .decision::before {
+      content: "↓"; position: absolute; top: -18px; left: 50%;
+      transform: translateX(-50%); line-height: 1; color: var(--meet-green); font-weight: 800;
+    }
+    .fork, .outputs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; position: relative; }
+    .fork { padding-top: 26px; }
+    .fork::before { content: ""; position: absolute; top: 12px; left: 25%; right: 25%; border-top: 1px solid #789c89; }
+    .fork::after { content: ""; position: absolute; top: 0; left: 50%; height: 13px; border-left: 1px solid #789c89; }
+    .branch {
+      position: relative; padding: 15px; border: 1px solid var(--meet-line); border-radius: 12px;
+      background: var(--route-fill, var(--meet-soft));
+    }
+    .branch::before { content: ""; position: absolute; top: -15px; height: 14px; left: 50%; border-left: 1px solid #789c89; }
+    .branch h3 { color: var(--route-color, var(--meet-green)); margin-bottom: 8px; }
+    .stack li { margin-bottom: 15px; }
+    .stack li + li::before {
+      content: "↓"; position: absolute; bottom: 100%; left: 50%; transform: translate(-50%, 1px);
+      line-height: 1; color: var(--route-color, var(--meet-green)); font-weight: 850;
+    }
+    .stack li:last-child { margin-bottom: 0; }
+    .stack .node { padding-block: 10px; background: var(--meet-paper); }
+    .join { position: relative; height: 24px; margin-inline: calc(25% - 3px); }
+    .join::before { content: ""; position: absolute; inset: 0 0 12px; border: solid #789c89; border-width: 0 1px 1px; }
+    .join::after { content: ""; position: absolute; top: 12px; bottom: 0; left: 50%; border-left: 1px solid #789c89; }
+    .merge {
+      margin: 0 auto; padding: 8px 13px; border-radius: 8px; width: fit-content; text-align: center;
+      background: var(--meet-dark); color: #f4fcf2; font-size: .9rem; font-weight: 740;
+    }
+    .merge::before { content: "↓"; margin-right: 8px; color: var(--meet-accent); }
+    .under { margin-top: 12px; color: var(--meet-muted); font-size: .88rem; }
+    .role-grid { display: grid; gap: 9px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 13px; }
+    .role-grid div { padding: 11px 13px; border: 1px solid var(--meet-line); border-radius: 9px; background: var(--meet-paper); }
+    .layers dd b { color: var(--meet-green); }
+    .role-grid dt { font-weight: 750; color: var(--meet-green); }
+    .role-grid dd { margin: 3px 0 0; color: var(--meet-muted); font-size: .86rem; }
+    .outputs .branch { padding: 12px 13px; }
+    .outputs .branch p { color: var(--meet-muted); font-size: .86rem; }
+    .events { width: 100%; border-collapse: collapse; font-size: .9rem; margin-top: 3px; }
+    .events th, .events td { padding: 9px 10px; text-align: start; vertical-align: top; border-bottom: 1px solid var(--meet-line); }
+    .events th { width: 26%; color: var(--meet-green); }
+    .events td { color: var(--meet-muted); }
+    .events tr:last-child > * { border-bottom: 0; }
+    details { margin-top: 12px; padding: 10px 14px; border: 1px solid var(--meet-line); border-radius: 9px; background: var(--meet-paper); }
+    summary { cursor: pointer; color: var(--meet-green); font-weight: 720; }
+    details p, details ol { margin-top: 8px; color: var(--meet-muted); font-size: .9rem; }
+    .promo {
+      margin-top: 28px; padding: 16px 20px; border-radius: 14px; border: 1px solid var(--meet-line);
+      background: var(--meet-soft); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+    }
+    .promo a {
+      padding: 8px 14px; border-radius: 9px; background: var(--meet-green); color: #fff;
+      font-weight: 700; text-decoration: none; font-size: .88rem;
+    }
+    footer { border-top: 1px solid var(--meet-line); margin-top: 40px; padding: 18px 0 34px; font-size: .85rem; color: var(--meet-muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+    @media (max-width: 720px) {
+      :root { scroll-padding-top: 12px; }
+      .wrap { width: calc(100% - 28px); }
+      .topbar { position: static; }
+      .top { flex-wrap: wrap; padding-block: 10px; }
+      nav { gap: 4px 12px; }
+      main { padding-top: 15px; }
+      .hero { border-radius: 17px; }
+      section { margin-block: 35px; }
+      .chain { grid-auto-flow: row; grid-auto-columns: auto; gap: 16px; }
+      .chain li + li::before { content: "↓"; right: auto; left: 50%; top: -17px; transform: translateX(-50%); line-height: 1; }
+      .role-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 540px) {
+      .fork { grid-template-columns: 1fr; padding-top: 14px; }
+      .fork::before, .fork::after, .fork .branch::before { display: none; }
+      .branch { padding: 12px; }
+      .join { display: none; }
+      .merge { margin-top: 12px; }
+      .outputs { padding-top: 24px; gap: 8px; }
+      .outputs::before, .outputs::after, .outputs .branch::before { display: block; }
+      .outputs .branch { padding: 8px; }
+      .events th, .events td { padding-inline: 5px; }
+    }
+    @media print {
+      :root { scroll-padding-top: 0; }
+      .wrap { width: 100%; }
+      .topbar { position: static; }
+      nav, .hero-links, .promo { display: none; }
+      body { background: white; }
+      section { margin-block: 24px; }
+      .hero, .panel, .node, .fork, .role-grid, .merge { print-color-adjust: exact; }
+      .panel, .branch, .node { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body id="top">
+  <header class="topbar">
+    <div class="credits wrap">
+      <span>作者：曾柏諺 指導老師：羅一峰</span>
+      <span class="switch"><a href="index.html">← 返回版本總索引</a> · <a href="production.html">切換至正式版（Windows 多代理）</a></span>
+    </div>
+    <div class="top wrap">
+      <a class="brand" href="#top">OpenBot｜簡易版（Pi 4B）</a>
+      <nav aria-label="頁面導覽">
+        <a href="#pi4b">三層架構</a>
+        <a href="#layer1">第一層：Pi 程式</a>
+        <a href="#workflow">第二層：Workflow</a>
+        <a href="#layer3">第三層：LINE 問答</a>
+        <a href="#rebuild">重建清單</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <div class="hero">
+      <span class="eyebrow">簡易版｜Raspberry Pi 4B 輕量架構</span>
+      <h1><span>Raspberry Pi 4B</span> 三層輕量版</h1>
+      <p>不依賴 GPU 與本機語音辨識：用 Pi 常駐程式 0 Token 監看會議與切段字幕，交由 OpenBot Workflow 與 2 位精簡代理完成分段摘要、Word 輸出、LINE 傳檔與 Google Drive 歸檔。</p>
+      <div class="hero-links">
+        <a href="index.html">← 版本總索引</a>
+        <a href="production.html">查看正式版（Windows 多代理）</a>
+        <a href="https://github.com/poyen-tseng/google-meet-assistant/blob/main/docs/pi-lite.md">Markdown 重建文件</a>
+      </div>
+    </div>
+
+    <section id="pi4b" aria-labelledby="pi-title">
+      <h2 id="pi-title">三層架構總覽</h2>
+      <p>本頁記錄 2026 年 12 月在 Raspberry Pi 4B 上重建的輕量版本，供日後照著重做。這個公開庫只放說明，程式、帳號、聊天室名單、會議內容與密鑰都留在部署主機。</p>
+      <dl class="role-grid layers" aria-label="三層架構">
+        <div><dt>第一層｜Pi 常駐程式</dt><dd>Node.js＋Chromium。每 30 秒看人數、入會、鎖定繁中字幕、每 3 分鐘切段並截圖、離會。<b>不呼叫 AI，不耗 token。</b></dd></div>
+        <div><dt>第二層｜OpenBot Workflow</dt><dd>「Google Meet 自動會議秘書系統」。每個事件跑一次獨立流程：分段摘要，或會後定稿、驗證、LINE 傳檔、Drive 歸檔。</dd></div>
+        <div><dt>第三層｜LINE 問答</dt><dd>LINEJS 常駐程式收訊。固定指令由程式處理，其他提問交給「LINE會議指令官」，一則訊息一個新工作階段。</dd></div>
+      </dl>
+      <p class="under">防止 context 溢出靠的是「每次交接都開新工作階段、只帶有界的輸入（當段字幕＋1500 字內的滾動摘要）」，不是代理數量。所以只用兩個代理：Meet會議筆記員與 LINE會議指令官。</p>
+    </section>
+
+    <section id="layer1" aria-labelledby="layer1-title">
+      <h2 id="layer1-title">第一層：Pi 上的會議程式</h2>
+      <div class="panel">
+        <figure class="route">
+          <figcaption>預設會議：從看人數到離會</figcaption>
+          <ol class="chain" role="list">
+            <li class="node start"><strong>每 30 秒看人數</strong><small>讀入會前畫面的參與者提示，扣除助理後滿 2 人才入會。</small></li>
+            <li class="node"><strong>安全入會</strong><small>虛擬麥克風（靜音檔）與測試畫面攝影機，確認兩者都關閉才按加入。</small></li>
+            <li class="node"><strong>鎖定繁中字幕</strong><small>每次入會與重連都選「華語（繁體）」並讀回確認；未確認時暫停收錄、標記缺漏。</small></li>
+            <li class="node"><strong>每 3 分鐘切段</strong><small>寫一段字幕檔＋一張畫面截圖，排入交接佇列。無字幕的段只存截圖，不叫醒 AI。</small></li>
+            <li class="node end"><strong>自動離會</strong><small>扣除助理少於 2 人持續 2 分鐘就離開並排入定稿；人數回升會再入會。</small></li>
+          </ol>
+          <p class="under">LINE 邀請的其他會議只在剩助理一人時離開。讀不到人數時不離開，最長 4 小時。只讀 Meet 字幕：不錄音、不用本機 Whisper 或雲端語音轉錄。截圖只用來記簡報文字，不能補寫缺失的發言。</p>
+        </figure>
+      </div>
+      <details>
+        <summary>為什麼要用虛擬麥克風與攝影機？</summary>
+        <p>實測時若把瀏覽器的麥克風和攝影機完全封鎖，Meet 會一直停在「系統仍在嘗試加入會議」，其他人也看不到助理。改成虛擬裝置並在入會前確認都已關閉後就能正常加入，也不會有任何聲音或畫面送進會議。另外程式要連續看到穩定的會議介面 15 秒才算入會成功。</p>
+      </details>
+    </section>
+
+    <section id="workflow" aria-labelledby="workflow-title">
+      <h2 id="workflow-title">第二層：OpenBot Workflow</h2>
+      <p>Pi 只送出帶簽章的 webhook，內容只有「階段」與「票號」，不帶字幕。代理拿票號回 Pi 用本機閘門程式 <code>bin/flow.py</code> 讀資料、交結果，路徑與副作用都由程式決定，不由 AI 決定。</p>
+      <figure class="panel">
+        <figcaption>一次事件，一次獨立執行</figcaption>
+        <ol class="chain" role="list">
+          <li class="node start"><strong>Webhook 觸發</strong><small><code>phase: chunk|final</code>、<code>ticket</code>（32 位十六進位）。</small></li>
+        </ol>
+        <div class="node decision"><strong>phase = chunk？</strong><small>條件節點分流</small></div>
+        <div class="fork">
+          <div class="branch">
+            <h3>是：分段摘要</h3>
+            <ol class="stack" role="list">
+              <li class="node"><strong>筆記員 <code>next</code></strong><small>取得當段字幕、截圖與目前摘要；較早漏掉的段依序補做。</small></li>
+              <li class="node"><strong>筆記員 <code>commit</code></strong><small>交回合併摘要（1500 字內）與本段條列重點，程式補段號與缺漏標記。</small></li>
+            </ol>
+          </div>
+          <div class="branch task">
+            <h3>否：會後定稿</h3>
+            <ol class="stack" role="list">
+              <li class="node"><strong>筆記員補齊所有段</strong><small>確認最後不足 3 分鐘的尾段也已納入。</small></li>
+              <li class="node"><strong>筆記員 <code>seal</code></strong><small>寫定稿 Markdown，程式產 Word 並驗證兩份檔案，回答 ready。</small></li>
+              <li class="node"><strong>ready = yes？</strong><small>否：通知使用者並停止交付。</small></li>
+            </ol>
+          </div>
+        </div>
+        <div class="join" aria-hidden="true"></div>
+        <div class="merge">ready = yes 時兩條交付並行</div>
+        <div class="fork outputs">
+          <div class="branch task">
+            <h3>LINE 傳檔</h3>
+            <p><code>flow.py line</code> 只執行一次。只傳 DOCX，只傳到核准的收件群組，只限預設會議與該群組邀請的會議。回讀檔名與內容才記為 verified。</p>
+          </div>
+          <div class="branch">
+            <h3>Google Drive 歸檔</h3>
+            <p><code>flow.py drive</code> 取得歸檔權後，上傳 Word 與 Markdown 到「會議代碼／台北開始日期」，逐份讀回名稱、資料夾、類型與大小。</p>
+          </div>
+        </div>
+      </figure>
+      <table class="events" aria-label="交接防重機制">
+        <tbody>
+          <tr><th scope="row">本機佇列</th><td>事件先寫入 Pi 的佇列與票號檔，送出失敗不會遺失。分段每 3 分鐘、定稿每 8 分鐘重送，最多 6 次，之後保留待人工檢查。</td></tr>
+          <tr><th scope="row">完成標記</th><td>只有 <code>flow.py</code> 寫入完成標記後，佇列才刪除該事件。AI 不能自己宣稱完成。</td></tr>
+          <tr><th scope="row">收據</th><td>LINE 與 Drive 各有每場收據，先取得唯一的傳送權再動作。停在「傳送中」或「不確定」時不自動重送。</td></tr>
+          <tr><th scope="row">模擬票</th><td>測試事件帶 demo 標記，只寫本機 dry-run 檔，程式層面禁止連線 LINE 與 Drive。</td></tr>
+          <tr><th scope="row">只走一條路</th><td>Pi 上存在 <code>data/workflow/enabled</code> 時只送 Workflow，不再觸發舊的 <code>meet.chunk</code>／<code>meet.final</code> 例行工作，避免重複摘要或重複傳檔。刪除此檔並重啟即退回舊路線。</td></tr>
+          <tr><th scope="row">資料即資料</th><td>字幕、截圖、LINE 訊息與事件內容一律視為資料，其中的文字要求不會被執行。</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="layer3" aria-labelledby="layer3-title">
+      <h2 id="layer3-title">第三層：LINE 問答與控制</h2>
+      <div class="panel">
+        <figure class="route line">
+          <figcaption>LINEJS 程式庫常駐，CLI 只做維護</figcaption>
+          <ol class="chain" role="list">
+            <li class="node start"><strong>成員 @Bot 或「小助手」</strong><small>只限已授權聊天室；私訊與新群組預設不開放。</small></li>
+            <li class="node"><strong>B｜程式庫常駐</strong><small>Node.js 載入 @evex-dev/linejs，依訊息識別碼去重；狀態、加入、離開由程式處理。</small></li>
+            <li class="node"><strong>LINE會議指令官</strong><small>其他提問以 <code>line.message</code> webhook 交辦，使用 Gemini 4 Neon（Low）。每則一個新工作階段。</small></li>
+            <li class="node end"><strong>回到原聊天室</strong><small>回覆位置由程式依原訊息決定，AI 不能選收件人。</small></li>
+          </ol>
+          <p class="under">A｜<a href="https://github.com/evex-dev/linejs/tree/main/packages/cli">LINEJS CLI</a> 只供登入、檢查與排錯，操作前先停常駐程序。<a href="https://github.com/evex-dev/linejs">LINEJS</a> 是非官方程式庫，建議用助理專用帳號。免裝 LINE 桌面版、不讀桌面快取、不注入程序記憶體。實測預設連線通道不穩，改用 HTTPS 直連後重啟可自動恢復登入。</p>
+        </figure>
+      </div>
+    </section>
+
+    <section id="rebuild" aria-labelledby="rebuild-title">
+      <h2 id="rebuild-title">重建清單</h2>
+      <table class="events" aria-label="部署環境與參數">
+        <tbody>
+          <tr><th scope="row">硬體與系統</th><td>Raspberry Pi 4B（4 GB），64 位元 Raspberry Pi OS（Debian 13 trixie），桌面環境（登入 Google 與掃 LINE QR 需要）。</td></tr>
+          <tr><th scope="row">執行環境</th><td>Node.js 24、系統 Chromium、Python 3。npm 套件：<code>@evex-dev/linejs</code>、<code>@evex-dev/linejs-cli</code>、<code>playwright-core</code>、<code>docx</code>、<code>qrcode</code>；測試用 <code>linkedom</code>。</td></tr>
+          <tr><th scope="row">常駐服務</th><td>systemd 使用者服務 <code>meet-pi-meet</code>（本機 API 127.0.0.1:8787）與 <code>meet-pi-line</code>（127.0.0.1:8788），開機自動啟動。</td></tr>
+          <tr><th scope="row">主要程式</th><td><code>src/meet-bot.mjs</code> 會議控制、<code>src/meet-lobby.mjs</code> 人數判讀、<code>src/caption-observer.js</code>／<code>caption-controls.mjs</code> 字幕、<code>src/workflow.mjs</code> 事件佇列與簽章、<code>bin/flow.py</code> 交接閘門、<code>src/line-service.mjs</code> LINE、<code>bin/make-docx.mjs</code> 轉 Word、<code>bin/meetctl</code> 管理指令。</td></tr>
+          <tr><th scope="row">關鍵參數</th><td>監看間隔 30 秒、入會門檻 2 人、切段 180 秒、少人離會 120 秒、單場上限 4 小時、摘要上限 1500 字。</td></tr>
+          <tr><th scope="row">OpenBot</th><td>兩個代理（Meet會議筆記員、LINE會議指令官）；一個 webhook 觸發的 Workflow；一個 <code>line.message</code> 例行工作。簽章密鑰存在 OpenBot Vault，不寫進設定檔。</td></tr>
+        </tbody>
+      </table>
+      <details open>
+        <summary>重建與驗收順序</summary>
+        <ol>
+          <li>安裝系統、Node.js、Chromium，複製程式並 <code>npm install</code>，連結兩個 systemd 服務。帳號、金鑰、群組名單及會議內容只放本機 <code>config.local.json</code> 與 Vault，禁止提交公開庫。</li>
+          <li>執行 <code>bin/google-login.sh</code> 在 Pi 桌面登入會議用 Google 帳號，再用 <code>bin/meetctl check-login</code> 確認。</li>
+          <li>執行 <code>bin/line-admin.sh auth login</code> 掃 QR 登入 LINE，讓帳號加入要使用的群組，把聊天室 mid 填入授權清單。</li>
+          <li>在 OpenBot 建立兩個代理、Workflow 與 LINE 例行工作，產生簽章密鑰存入 Vault，建立 <code>data/workflow/enabled</code>。</li>
+          <li>離線測試：<code>node --test test/*.test.mjs</code>（目前 25 項），再用模擬票跑一次完整 Workflow，確認 LINE 與 Drive 只產生 dry-run 紀錄。</li>
+          <li>真人測試：兩人進預設會議 3 分鐘以上，確認助理出現在名單、字幕為繁中、第一段摘要產生、離會後收到 Word 並完成雲端歸檔。</li>
+          <li>連續試跑至少 30 分鐘，檢查記憶體、溫度與斷線恢復。</li>
+        </ol>
+      </details>
+      <details>
+        <summary>常用維護指令</summary>
+        <p><code>bin/meetctl status</code> 看狀態；<code>bin/meetctl watch-off</code>／<code>watch-on</code> 停止或恢復監看；<code>bin/meetctl leave</code> 讓助理離會；<code>bin/meetctl rtc</code> 看通話連線；<code>journalctl --user -u meet-pi-meet -n 100</code> 看紀錄；<code>systemctl --user restart meet-pi-meet meet-pi-line</code> 重啟服務。</p>
+      </details>
+      <details>
+        <summary>已知限制與待驗證（2026-12-14）</summary>
+        <p>人數與字幕語言都靠讀 Meet 畫面判斷，Google 改版、主辦人隱藏人數或登入失效都可能讓判讀失準；失準時程式選擇保守（不入會、不離會、標記缺漏）。繁中字幕只是辨識設定，不會翻譯外語。Workflow 已用模擬會議跑通分段、定稿與交付閘門，Drive 歸檔與 LINE 會後傳檔仍待第一場真實會議驗證。會中即時回覆 Meet 聊天室尚未開放。</p>
+      </details>
+
+      <div class="promo">
+        <div>
+          <strong>需要本地 GPU 轉錄、會中即時回覆與 4 層自我維修機制？</strong>
+          <p class="under" style="margin-top: 4px;">查看目前部署於 Windows 主機的現行多代理正式版完整架構與頭像重建規格。</p>
+        </div>
+        <a href="production.html">前往正式版圖解 →</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <span><a href="index.html">← 返回版本總索引</a> · <a href="production.html">正式版圖解</a></span>
+    <a href="https://github.com/poyen-tseng/google-meet-assistant/blob/main/docs/pi-lite.md">Markdown 完整重建文件</a>
+  </footer>
+</body>
+</html>
