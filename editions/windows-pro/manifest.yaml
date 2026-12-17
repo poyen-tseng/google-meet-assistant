@@ -1,0 +1,472 @@
+schema_version: "2.0"
+edition: windows-pro
+display_name: "正式版｜Windows + GPU + OpenBot 多代理架構"
+status: production
+status_note: "現行實機運行版本；核心 24 支程式碼已去敏收錄於 editions/windows-pro/src/。"
+summary: "Windows 10/11 常駐多會議室巡檢（0 Token）、實體不靜音 Edge 入會、本地 GPU Qwen3-ASR 1.7B 轉錄、會中即時回覆、四層巡檢維護與三家強模型輪替，以及可選 linejs（輕量）或 line-re（原生桌面鎖屏）LINE 整合。"
+
+observed_baseline:
+  verified_on: "2026-12-17"
+  host: "Windows 11 + NVIDIA RTX 5060 Ti 16 GB (CUDA 12.8) + OpenBot"
+  notes: "以下模型代號、版本號與硬體數據反映 2026-12-17 實機狀態；空白電腦從零重建尚未實測。"
+
+host_requirements:
+  os: "Windows 10 / 11 (64-bit)"
+  gpu:
+    recommended: "NVIDIA GPU >= 12-16 GB VRAM（2026-12-17 實測 RTX 5060 Ti 16 GB + CUDA 12.8）"
+    fallback: "無 GPU 時自動降級 faster-whisper CPU int8"
+  required_apps:
+    - name: "OpenBot"
+      notes: "啟用 Full 權限、Computer Use，並設定 strong_model_pool 中至少 2–3 家供應商帳號"
+    - name: "Microsoft Edge"
+      default_path: 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+    - name: "Microsoft Word"
+      notes: "供 MeetNotesToWord.exe 透過 COM 介面產出內嵌圖片 .docx"
+    - name: "Google Drive 桌面版"
+      notes: "掛載磁碟代號（如 G:），筆記根目錄設為知道連結者可檢視"
+    - name: "Python 3.12"
+    - name: "PowerShell 7 (pwsh)"
+    - name: "Git"
+  conditional_apps:
+    - name: "Node.js >= 22.18"
+      when: "line_backend == linejs"
+      notes: "執行 @evex-dev/linejs 輕量 LINE 用戶端"
+    - name: "Windows 版 LINE 桌面應用程式 + cua-driver"
+      when: "line_backend == line_re"
+      notes: "登入助理專用 LINE 帳號並啟用自動登入；cua-driver 須位於 PATH 供鎖屏背景操作"
+
+interactive_decisions:
+  - key: line_backend
+    ask_before_step: "部署任何 LINE 元件與代理前"
+    question: "這台電腦要用哪一種 LINE 控制與傳檔方案？"
+    default_option: linejs
+    options:
+      - key: linejs
+        label: "linejs（輕量方案｜免裝 LINE 桌面版）"
+        summary: "使用開源 @evex-dev/linejs（Node.js + HTTPS 直連），不需安裝 Windows LINE 桌面版、不需記憶體讀取或 UIA 介面操作。"
+        pros:
+          - "依賴極少（僅需 Node.js >= 22.18），不佔桌面視窗、不受 UI 改版影響"
+          - "與 Raspberry Pi 簡易版同協定，跨平台維護較一致"
+        cons:
+          - "屬非官方協定，建議使用助理專用 LINE 帳號並注意單一 PC 登入互斥"
+          - "需撰寫或配置 line.linejs_send_file_cmd 轉接腳本以對接 send_meeting_word_line.py"
+        repo: "https://github.com/evex-dev/linejs"
+        branch: null
+        package: "@evex-dev/linejs"
+      - key: line_re
+        label: "line-re（原生 Windows LINE 桌面版｜鎖屏穩健）"
+        summary: "使用既有 GitHub 儲存庫 poyen-tseng/line-re（windows-support 分支），透過唯讀記憶體收訊與 cua-driver UIA / Win32 鎖屏背景傳檔。"
+        pros:
+          - "直接使用官方 Windows LINE 桌面版登入狀態，與現行實機行為一致"
+          - "內建 meet_line_controller.py 群組插件與 openbot_dispatch.py 跨代理派工"
+        cons:
+          - "需常駐 Windows LINE 桌面應用程式與 cua-driver，環境設定較重"
+          - "隨 LINE 桌面版更新可能需要同步調整 line-re 的 UIA／記憶體定位"
+        repo: "https://github.com/poyen-tseng/line-re"
+        branch: "windows-support"
+        package: null
+      - key: none
+        label: "暫不啟用 LINE 整合"
+        summary: "僅啟用 Google Meet 自動入會、轉錄、即時回覆與 Google Drive 筆記／Word 輸出，略過 LINE 相關代理與排程。"
+        pros:
+          - "設定最快，無需準備助理專用 LINE 帳號"
+        cons:
+          - "無會後自動 LINE 傳檔與群組控制"
+        repo: null
+        branch: null
+        package: null
+
+placeholders:
+  - { name: "OPENBOT_SHARED_DIR", required: true, source: "host_environment", example: "C:\\Users\\Alice\\OpenBot\\Shared", description: "OpenBot 共用目錄絕對路徑（其下建立 google_meet_assistant 與 line_openbot_dispatch）" }
+  - { name: "OPENBOT_AGENTS_DIR", required: true, source: "host_environment", example: "C:\\Users\\Alice\\OpenBot\\Agents", description: "OpenBot 各代理工作區根目錄" }
+  - { name: "NOTES_ROOT", required: true, source: "user", example: 'G:\My Drive\GoogleMeetNotes', description: "Google Drive 掛載磁碟代號下的筆記根目錄" }
+  - { name: "MEET_ACCOUNT_EMAIL", required: true, source: "user", example: "assistant@example.com", description: "小助手專用 Google 帳號信箱（僅存本機設定與 Edge 設定檔）" }
+  - { name: "MEET_CODE_1", required: true, source: "user", example: "abc-defg-hij", description: "第一順位監聽會議代碼（xxx-xxxx-xxx）" }
+  - { name: "MEET_CODE_2", required: false, source: "user", example: "klm-nopq-rst", description: "第二順位監聽會議代碼（可留空刪除此項）" }
+  - { name: "PROFESSOR_NAME", required: false, source: "user", example: "指導老師姓名", description: "會後自動改名時排除的姓名（寫入 notes_naming.exclude_names）" }
+  - { name: "SPEAKER_NAME_1", required: false, source: "user", example: "常見報告人姓名", description: "ASR 術語偏置人名（選填，寫入 asr.speaker_names）" }
+  - { name: "DOMAIN_TERM_1", required: false, source: "user", example: "專有名詞A", description: "Qwen3-ASR 常用領域術語 1（選填）" }
+  - { name: "DOMAIN_TERM_2", required: false, source: "user", example: "專有名詞B", description: "Qwen3-ASR 常用領域術語 2（選填）" }
+  - { name: "OPENBOT_MEET_WEBHOOK_URL", required: true, source: "openbot_generated", example: "https://signal.openbot.run/v1/webhooks/...", description: "建立 assistant_meet_events Webhook 後由 OpenBot 產生的網址（寫入 meet_config.json webhook_url）" }
+  - { name: "LINE_BACKEND", required: true, source: "user", example: "linejs | line_re | none", description: "使用者在 interactive_decisions 選定的 LINE 控制方案" }
+  - { name: "LINE_GROUP_NAME", required: false, when: "line_backend != none", source: "user", example: "會議筆記群組", description: "授權 LINE 群組顯示名稱" }
+  - { name: "LINE_GROUP_ROOM_MID", required: false, when: "line_backend != none", source: "user", example: "c0123456789abcdef0123456789abcdef", description: "授權 LINE 群組 room mid（c 開頭 33 碼）" }
+  - { name: "COMMANDER_MID_1", required: false, when: "line_backend != none", source: "user", example: "u0123456789abcdef0123456789abcdef", description: "主要授權管理員 LINE mid（u 開頭 33 碼）" }
+  - { name: "COMMANDER_NAME_1", required: false, when: "line_backend != none", source: "user", example: "管理員A", description: "主要授權管理員顯示名稱" }
+  - { name: "COMMANDER_MID_2", required: false, when: "line_backend != none", source: "user", example: "uabcdef0123456789abcdef0123456789", description: "第二位授權管理員 LINE mid（選填）" }
+  - { name: "COMMANDER_NAME_2", required: false, when: "line_backend != none", source: "user", example: "管理員B", description: "第二位授權管理員顯示名稱（選填）" }
+  - { name: "BOT_MID", required: false, when: "line_backend != none", source: "user", example: "u99999999999999999999999999999999", description: "助理專用 LINE 帳號自身 mid" }
+  - { name: "PYTHON_312_DIR", required: false, when: "line_backend == line_re", source: "host_environment", example: "C:\\Users\\Alice\\AppData\\Local\\Programs\\Python\\Python312", description: "系統 Python 3.12 安裝目錄（供 line-re 排程與 send_meeting_word_line.py）" }
+  - { name: "LINE_RE_AUTOMATION_DIR", required: false, when: "line_backend == line_re", source: "host_environment", example: "{{OPENBOT_AGENTS_DIR}}\\agent-line-core\\line-re\\automation", description: "poyen-tseng/line-re 專案的 automation 目錄路徑" }
+  - { name: "LINEJS_DIR", required: false, when: "line_backend == linejs", source: "host_environment", example: "{{OPENBOT_AGENTS_DIR}}\\agent-line-core\\linejs-runner", description: "本機 linejs 執行目錄路徑（內含 send-file 入口腳本）" }
+  - { name: "AI_MODEL_NAME", required: false, when: "line_backend == line_re", source: "user", example: "example-model", description: "line-re bot_config.json 使用的群組回覆模型名稱" }
+  - { name: "OPENBOT_LINE_DISPATCH_WEBHOOK_URL", required: false, when: "line_backend != none", source: "openbot_generated", example: "https://signal.openbot.run/v1/webhooks/...", description: "建立 line_dispatch_webhook 後由 OpenBot 產生的網址" }
+  - { name: "LOCAL_SECRET_FILE_PATH", required: false, when: "line_backend == line_re", source: "optional_feature", example: "", description: "選填：存放 LINE 派工簽章密鑰的本機受保護檔案路徑" }
+  - { name: "LOCAL_LLM_PYTHON", required: false, when: "asr.pause_local_llm == true", source: "optional_feature", example: "", description: "選填：呼叫外部本機 LLM 管理腳本的 Python 路徑（留空則不切換本機 LLM）" }
+  - { name: "LOCAL_LLM_MANAGER_SCRIPT", required: false, when: "asr.pause_local_llm == true", source: "optional_feature", example: "", description: "選填：外部本機 LLM 啟停腳本路徑（如 manage_local_llm.py，留空則跳過）" }
+  - { name: "LOCAL_LLM_WORKDIR", required: false, when: "asr.pause_local_llm == true", source: "optional_feature", example: "", description: "選填：外部本機 LLM 腳本的工作目錄" }
+  - { name: "AGENT_ID_MAINTAINER", required: true, source: "openbot_generated", description: "新電腦建立 maintainer 代理後的 agentId" }
+  - { name: "AGENT_ID_ASSISTANT", required: true, source: "openbot_generated", description: "新電腦建立 assistant 代理後的 agentId" }
+  - { name: "AGENT_ID_WORD_EXPORTER", required: true, source: "openbot_generated", description: "新電腦建立 word_exporter 代理後的 agentId" }
+  - { name: "AGENT_ID_LINE_SENDER", required: false, when: "line_backend != none", source: "openbot_generated", description: "新電腦建立 line_sender 代理後的 agentId" }
+  - { name: "AGENT_ID_MEET_LINE_CONTROLLER", required: false, when: "line_backend != none", source: "openbot_generated", description: "新電腦建立 meet_line_controller 代理後的 agentId" }
+  - { name: "AGENT_ID_LINE_CORE", required: false, when: "line_backend != none", source: "openbot_generated", description: "新電腦建立 line_core_controller 代理後的 agentId" }
+  - { name: "ROUTINE_ID_WORD_EXPORTER", required: true, source: "openbot_generated", description: "新電腦建立 word_exporter_interval 排程後的 routineId" }
+
+secrets_never_in_git:
+  - name: "OPENBOT_WEBHOOK_SECRET"
+    storage: "Windows HKCU\\Environment（透過 src/google_meet_assistant/set_webhook_secret.ps1 從剪貼簿寫入）"
+    purpose: "meet_bridge.py 簽署送往 assistant 代理的 HMAC-SHA256 Webhook"
+  - name: "OPENBOT_LINE_DISPATCH_SECRET"
+    storage: "Windows 使用者環境變數或本機受保護密鑰檔"
+    purpose: "LINE 派工模組簽署 line.agent.request Webhook"
+    when: "line_backend != none"
+  - name: "TYPESAFE_API_KEY"
+    storage: "OpenBot Vault 或環境變數 TYPESAFE_API_KEY"
+    purpose: "decision_engine.py 呼叫 TypeSafe JEV (jev-1.13.0) 評估喚醒意圖"
+
+python_environments:
+  - key: core_venv
+    path: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\.venv"
+    python: "3.12"
+    packages:
+      - playwright
+      - psutil
+      - PyAudioWPatch
+      - numpy
+      - typesafe-sdk
+      - faster-whisper
+      - ctranslate2
+      - nvidia-cublas-cu12
+      - nvidia-cudnn-cu12
+      - nvidia-cuda-nvrtc-cu12
+    notes: "playwright 透過 channel='msedge' 呼叫本機 Edge，不需另載 Chromium。"
+  - key: qwen_asr_venv
+    path: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\.venv_qwen"
+    python: "3.12"
+    index_url_extra: "https://download.pytorch.org/whl/cu128"
+    packages:
+      - torch
+      - torchaudio
+      - qwen-asr
+      - qwen-omni-utils
+      - transformers
+      - accelerate
+      - soundfile
+      - opencc-python-reimplemented
+      - PyAudioWPatch
+      - numpy
+    models:
+      - repo: "Qwen/Qwen3-ASR-1.7B"
+        local_dir: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\whisper_models\\Qwen3-ASR-1.7B"
+  - key: system_python
+    path: null
+    python: "3.12"
+    packages:
+      - Pillow
+    notes: "供 generate_meet_avatars.py（及選用 line_re 時的 line_cli.py）使用。"
+
+source_tree:
+  in_repo: true
+  notes: "所有 24 支核心程式皆已去敏並改由 $PSScriptRoot、meet_config.json 與環境變數載入；CI 自動核對 src/ 檔案與本清單完全一致。"
+  files:
+    - { repo_path: "src/google_meet_assistant/meet_watcher.py", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\meet_watcher.py", role: "24/7 多會議大廳狀態機、WMI 啟停協調、定期轉 Word、會後 LINE 補傳保險絲" }
+    - { repo_path: "src/google_meet_assistant/meet_bridge.py", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\meet_bridge.py", role: "HTTP :18765 橋接器、三源融合、notes_cursor、JEV 判斷、Webhook 簽章發送（webhook_url 讀自設定檔／環境變數）" }
+    - { repo_path: "src/google_meet_assistant/meet_edge_runner.py", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\meet_edge_runner.py", role: "HTTP :18767 實體不靜音 Edge 入會控制、清彈窗、指數退避重連、聊天室張貼" }
+    - { repo_path: "src/google_meet_assistant/meet_whisper.py", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\meet_whisper.py", role: "WASAPI Loopback 音訊切段與 Qwen3-ASR / faster-whisper 轉錄" }
+    - { repo_path: "src/google_meet_assistant/whisper_env.py", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\whisper_env.py", role: "CUDA DLL 路徑與環境變數載入" }
+    - { repo_path: "src/google_meet_assistant/decision_engine.py", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\decision_engine.py", role: "大廳人數正規解析與可插拔 JEV / OpenAI-Compatible 意圖判斷" }
+    - { repo_path: "src/google_meet_assistant/meet_health_check.py", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\meet_health_check.py", role: "健康檢查與 --gate 節流門檻狀態機" }
+    - { repo_path: "src/google_meet_assistant/send_meeting_word_line.py", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\send_meeting_word_line.py", role: "會後統一 LINE 傳檔閘門（支援 line_re / linejs / none，含 line_sent.txt、近傳去重與鎖檔）" }
+    - { repo_path: "src/google_meet_assistant/meet_line_controller.py", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\meet_line_controller.py", role: "授權 LINE 群組 Meet 插件與 simulate CLI（輸出受限 4 動作 JSON）" }
+    - { repo_path: "src/google_meet_assistant/meet_observer.js", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\meet_observer.js", role: "注入 Meet 頁面：三層防凍結 keepalive、即時字幕擷取與護欄、160x90 差異去重截圖、人數回報" }
+    - { repo_path: "src/google_meet_assistant/start_watcher.ps1", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\start_watcher.ps1", role: "大廳狀態機 WMI 啟動與看門狗檢查", encoding: "UTF-8 with BOM", flags: ["-Ensure", "-Once", "-Status", "-Stop", "-DryRun", "-StaleSeconds"] }
+    - { repo_path: "src/google_meet_assistant/start_bridge.ps1", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\start_bridge.ps1", role: "橋接器 WMI 啟停腳本", encoding: "UTF-8 with BOM", flags: ["-Stop"] }
+    - { repo_path: "src/google_meet_assistant/start_edge_runner.ps1", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\start_edge_runner.ps1", role: "實體 Edge 入會器 WMI 啟停腳本", encoding: "UTF-8 with BOM", flags: ["-Stop"] }
+    - { repo_path: "src/google_meet_assistant/start_whisper.ps1", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\start_whisper.ps1", role: "轉錄服務 WMI 啟停與選用本機 LLM 互斥控制", encoding: "UTF-8 with BOM", flags: ["-Stop"] }
+    - { repo_path: "src/google_meet_assistant/export_word.ps1", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\export_word.ps1", role: "會中單次 Word 轉檔（120s 逾時殺樹並重試一次），輸出 NO_MEETING / NO_NOTES / OK / FAIL", encoding: "UTF-8 with BOM" }
+    - { repo_path: "src/google_meet_assistant/find_meeting_word.ps1", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\find_meeting_word.ps1", role: "定位最近會議筆記與 Word，過期自動重轉並回報 line_sent.txt 狀態 JSON", encoding: "UTF-8 with BOM" }
+    - { repo_path: "src/google_meet_assistant/rename_meeting_notes.ps1", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\rename_meeting_notes.ps1", role: "會後同步改名 .md/.docx（排除設定清單、撞名加序號、長路徑截斷）", encoding: "UTF-8 with BOM", flags: ["-Folder", "-Names"] }
+    - { repo_path: "src/google_meet_assistant/install_watcher_autostart.ps1", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\install_watcher_autostart.ps1", role: "註冊 Windows 排程 GoogleMeetWatcher_Watchdog 與開機 Startup .vbs", encoding: "UTF-8 with BOM" }
+    - { repo_path: "src/google_meet_assistant/login_watcher_edge.ps1", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\login_watcher_edge.ps1", role: "開啟 watcher_edge_profile 可見 Edge 供首次登入 Google", encoding: "UTF-8 with BOM" }
+    - { repo_path: "src/google_meet_assistant/set_meeting.ps1", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\set_meeting.ps1", role: "更新 meet_config.json 會議網址清單", encoding: "UTF-8 with BOM" }
+    - { repo_path: "src/google_meet_assistant/set_assistant_name.ps1", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\set_assistant_name.ps1", role: "更新 meet_config.json 喚醒名稱與別名", encoding: "UTF-8 with BOM" }
+    - { repo_path: "src/google_meet_assistant/set_webhook_secret.ps1", deploy_target: "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\set_webhook_secret.ps1", role: "從剪貼簿讀取密鑰寫入 HKCU\\Environment、清空剪貼簿並觸發 /test-webhook", encoding: "UTF-8 with BOM" }
+    - { repo_path: "src/word_exporter/MeetNotesToWord.cs", deploy_target: "{{NOTES_ROOT}}\\_tools\\MeetNotesToWord.exe", role: "以 Microsoft Word COM 將 Markdown 與相對路徑 slides/*.jpg 內嵌轉為 .docx", build_step: "csc.exe /nologo /target:exe /out:MeetNotesToWord.exe MeetNotesToWord.cs" }
+    - { repo_path: "src/line_dispatch/line_dispatch_result.py", deploy_target: "{{OPENBOT_AGENTS_DIR}}\\{{AGENT_ID_MEET_LINE_CONTROLLER}}\\line_dispatch_result.py", role: "讀取本機 line_dispatch_agents.json 白名單，核對請求並以硬連結原子發布 300 字內純文字結果" }
+
+external_dependencies:
+  - key: linejs
+    kind: npm_package
+    url: "https://github.com/evex-dev/linejs"
+    package: "@evex-dev/linejs"
+    when: "line_backend == linejs"
+    role: "輕量級 LINE 用戶端程式庫（Node.js + HTTPS 直連，免裝 Windows LINE 桌面版）"
+    notes: "推薦給偏好輕量部署的新電腦；搭配 templates/skills/linejs-login-messaging.md 設定。"
+  - key: line_re
+    kind: git_repo
+    url: "https://github.com/poyen-tseng/line-re"
+    branch: "windows-support"
+    when: "line_backend == line_re"
+    role: "原生 Windows LINE 桌面版自動化工具（ReadProcessMemory 讀訊＋cua-driver UIA 鎖屏傳檔）"
+    notes: "已存在於獨立 GitHub 儲存庫，重建時直接 clone 即可；若使用跨代理派工（openbot_dispatch.py），確認該分支或本機工作區已啟用 openbot_dispatch 設定。"
+  - key: local_llm_manager
+    kind: optional_host_script
+    when: "asr.pause_local_llm == true"
+    role: "外部本機 LLM 啟停腳本（如 manage_local_llm.py），供 start_whisper.ps1 在啟動 Qwen3-ASR 前暫停本機 :8080 服務釋放 VRAM"
+    notes: "選填；若新電腦沒有同時常駐本機 LLM，將 meet_config.json 的 asr.local_llm 留空即會自動略過。"
+
+services_and_ports:
+  - key: meet_watcher
+    script: "start_watcher.ps1"
+    lifecycle: "24/7 常駐（開機延遲 20s + 每 5 分鐘看門狗 -Ensure）"
+    port: null
+    mutex: 'Local\OpenBotGoogleMeetWatcherMutex'
+    status_file: "meet_watcher_status.json"
+  - key: meet_bridge
+    script: "start_bridge.ps1"
+    lifecycle: "會議期間 WMI 脫離啟動"
+    port: 18765
+    endpoints: ["/health", "/caption", "/slide", "/slide-wanted", "/presence", "/notes-tick", "/test-webhook"]
+    notes: "簽章層含 4 種 HMAC 變體相容探測（openbot_full / openbot_nopfx / openbot_b64 / stdwebhooks），快取於 webhook_sign_variant.txt。"
+  - key: meet_edge_runner
+    script: "start_edge_runner.ps1"
+    lifecycle: "會議期間 WMI 脫離啟動（實體不靜音 Edge + meet_observer.js）"
+    port: 18767
+    endpoints: ["/health", "/status", "/join", "/leave", "/chat", "/quit"]
+  - key: meet_whisper
+    script: "start_whisper.ps1"
+    lifecycle: "會議期間 WMI 脫離啟動"
+    port: null
+    status_file: "meet_whisper_status.json"
+    notes: "主力 Qwen3-ASR-1.7B (bfloat16, cuda:0)；失敗自動降級 faster-whisper (large-v3-turbo GPU float16 -> CPU int8)。"
+  - key: line_daemon
+    scheduled_task: "LineGroupBotDaemon"
+    lifecycle: "24/7 登入自動啟動（line_re 每 2 秒輪詢；linejs 為 Node.js 常駐程序）"
+    port: null
+    when: "line_backend != none"
+
+strong_model_pool:
+  policy: "全隊只使用此池內同等強模型，額度用盡時切換至池內另一家供應商；嚴禁降級較弱或免費模型。"
+  automatic_backup: true
+  models:
+    - { key: "claude_strong", provider: "claude", model: "claude-opus-5-5" }
+    - { key: "codex_strong", provider: "codex", model: "gpt-6.3-astra" }
+    - { key: "antigravity_strong", provider: "antigravity", model: "gemini-4-neon" }
+
+openbot_scope:
+  section_name: "Google Meet 助理系統"
+  notes: "僅納入此側邊欄群組的 6 位代理；主機上其他個人例行代理（如單一課程自動入會、每週提醒或已封存舊版介紹代理）不屬本系統範圍。"
+
+skills:
+  - { key: "workflow_strict_format", display_name: "工作流嚴格格式回覆", template: "templates/skills/workflow-strict-format.md", scope: "agent" }
+  - { key: "meet_word_export", display_name: "Meet 筆記 Word 匯出", template: "templates/skills/meet-word-export.md", scope: "agent" }
+  - { key: "windows_detached_launch", display_name: "Windows 脫離程序容器啟動", template: "templates/skills/windows-detached-launch.md", scope: "agent" }
+  - { key: "google_meet_join_verification", display_name: "Google Meet join verification", template: "templates/skills/google-meet-join-verification.md", scope: "agent" }
+  - { key: "line_group_file_send", display_name: "LINE 群組檔案傳送", template: "templates/skills/line-group-file-send.md", scope: "agent", when: "line_backend == line_re" }
+  - { key: "linejs_login_messaging", display_name: "linejs 登入與收發", template: "templates/skills/linejs-login-messaging.md", scope: "agent", when: "line_backend == linejs" }
+  - { key: "windows_line_like", display_name: "Windows LINE 按讚", template: "templates/skills/windows-line-like.md", scope: "agent", when: "line_backend == line_re" }
+  - { key: "bot_avatar_setup", display_name: "Bot 頭像設定", template: "templates/skills/bot-avatar-setup.md", scope: "rebuild_setup" }
+
+agents:
+  - key: maintainer
+    name: "Meet助理｜系統維護"
+    title: "Google Meet 監聽系統與橋接維護者"
+    role: "系統巡檢、程式修復、跨代理追修、會後 LINE 補傳兜底、全隊強模型額度輪替"
+    model_key: claude_strong
+    reasoning_effort: high
+    backup_model_keys: [codex_strong, antigravity_strong]
+    permissions: full
+    computer_use: true
+    browser_profile: shared
+    avatar:
+      file: "avatars/avatar_maint.png"
+      svg_preview: "assets/avatars/avatar_maint.svg"
+      bg_hex: "#166534"
+      text_lines: ["維護"]
+      size: "512x512 RGB PNG"
+    skill_keys: [workflow_strict_format, meet_word_export, windows_detached_launch]
+    agents_md_template: "templates/agents/maintainer.AGENTS.md"
+    extra_workspace_files:
+      - source: "templates/meet_health_gate.example.cmd"
+        dest: "scripts/meet_health_gate.cmd"
+
+  - key: assistant
+    name: "Meet助理｜會議小助手"
+    title: "Google Meet 會議監聽、筆記與即時回答助手"
+    role: "截圖驗入會、分段圖文筆記、會中聊天室即時回覆、會後改名與交棒傳檔"
+    model_key: claude_strong
+    reasoning_effort: low
+    backup_model_keys: [codex_strong, antigravity_strong]
+    permissions: full
+    computer_use: true
+    browser_profile: shared
+    avatar:
+      file: "avatars/avatar_assistant.png"
+      svg_preview: "assets/avatars/avatar_assistant.svg"
+      bg_hex: "#166534"
+      text_lines: ["助手"]
+      size: "512x512 RGB PNG"
+    skill_keys: [google_meet_join_verification, line_group_file_send]
+    agents_md_template: "templates/agents/assistant.AGENTS.md"
+
+  - key: word_exporter
+    name: "Meet助理｜Word輸出"
+    title: "會議中定時將會議筆記輸出成 Word"
+    role: "手動模式備援的會中定時轉 Word 排程（全自動模式由 meet_watcher.py 背景執行）"
+    model_key: claude_strong
+    reasoning_effort: low
+    backup_model_keys: [codex_strong, antigravity_strong]
+    permissions: full
+    computer_use: true
+    browser_profile: shared
+    avatar:
+      file: "avatars/avatar_word.png"
+      svg_preview: "assets/avatars/avatar_word.svg"
+      bg_hex: "#166534"
+      text_lines: ["Word"]
+      size: "512x512 RGB PNG"
+    skill_keys: []
+    agents_md_template: "templates/agents/word-exporter.AGENTS.md"
+
+  - key: line_sender
+    name: "Meet助理｜LINE傳送"
+    title: "會議結束後把 Word 筆記傳到 LINE 群組"
+    role: "會後單次自動傳檔專員（呼叫 send_meeting_word_line.py）"
+    when: "line_backend != none"
+    model_key: antigravity_strong
+    reasoning_effort: medium
+    backup_model_keys: [codex_strong, claude_strong]
+    permissions: full
+    computer_use: true
+    browser_profile: shared
+    avatar:
+      file: "avatars/avatar_line_send_wordmark.png"
+      svg_preview: "assets/avatars/avatar_line_send.svg"
+      bg_hex: "#166534"
+      text_lines: ["LINE", "傳送"]
+      size: "512x512 RGB PNG"
+    skill_keys: []
+    agents_md_template: "templates/agents/line-sender.AGENTS.md"
+
+  - key: meet_line_controller
+    name: "Meet助理｜LINE控制者"
+    title: "回應授權 LINE 群組 @ 標記的狀態、筆記與設定指令"
+    role: "維護 meet_line_controller.py 並擔任 line.agent.request 白名單派工中樞"
+    when: "line_backend != none"
+    model_key: codex_strong
+    reasoning_effort: medium
+    backup_model_keys: [claude_strong, antigravity_strong]
+    permissions: full
+    computer_use: true
+    browser_profile: shared
+    avatar:
+      file: "avatars/avatar_line_control_wordmark.png"
+      svg_preview: "assets/avatars/avatar_line_control.svg"
+      bg_hex: "#6B307E"
+      text_lines: ["LINE", "控制"]
+      size: "512x512 RGB PNG"
+    skill_keys: []
+    agents_md_template: "templates/agents/meet-line-controller.AGENTS.md"
+    extra_workspace_files:
+      - source: "src/line_dispatch/line_dispatch_result.py"
+        dest: "line_dispatch_result.py"
+      - source: "templates/line_dispatch_agents.example.json"
+        dest: "line_dispatch_agents.json"
+        notes: "填入新電腦 5 位白名單代理的實際 agentId（對照 line_dispatch_whitelist）"
+
+  - key: line_core_controller
+    name: "Line控制者"
+    title: "底層 LINE 連線與收發工具維護者（支援 linejs 或 line-re）"
+    role: "維護所選 LINE 後端（linejs 輕量服務或 line-re 原生桌面自動化）與故障修復"
+    when: "line_backend != none"
+    model_key: codex_strong
+    reasoning_effort: medium
+    backup_model_keys: [claude_strong, antigravity_strong]
+    permissions: full
+    computer_use: true
+    browser_profile: shared
+    avatar:
+      file: "line-avatar.png"
+      svg_preview: "assets/avatars/avatar_line_core.svg"
+      bg_hex: "#06C755"
+      style: "LINE 品牌綠圓角氣泡圖示（依 bot_avatar_setup Skill 標準化）"
+      size: "512x512 PNG"
+    skill_keys: [linejs_login_messaging, windows_line_like, windows_detached_launch]
+    agents_md_template: "templates/agents/line-core-controller.AGENTS.md"
+
+line_dispatch_whitelist:
+  - { alias: "系統維護", agent_key: "maintainer" }
+  - { alias: "會議小助手", agent_key: "assistant" }
+  - { alias: "LINE控制者", agent_key: "line_core_controller" }
+  - { alias: "Word輸出", agent_key: "word_exporter" }
+  - { alias: "LINE傳送", agent_key: "line_sender" }
+
+templates:
+  meet_config: "templates/meet_config.example.json"
+  bot_config: "templates/bot_config.example.json"
+  line_dispatch_agents: "templates/line_dispatch_agents.example.json"
+  health_gate_cmd: "templates/meet_health_gate.example.cmd"
+  avatar_generator: "templates/generate_meet_avatars.py"
+  routines: "templates/routines.yaml"
+  workflows: "templates/workflows.yaml"
+  skills_dir: "templates/skills/"
+
+sla_and_timing:
+  lobby_poll_interval_s: 60
+  in_meeting_poll_s: 15
+  min_humans_to_start: 2
+  min_humans_to_stay: 2
+  join_grace_seconds: 180
+  presence_stale_seconds: 45
+  rejoin_cooldown_seconds: 180
+  notes_tick_interval_s: 180
+  word_export_interval_s: 900
+  word_export_timeout_s: 120
+  whisper_active_window_s: 20
+  speaker_hint_window_s: 10
+  line_delivery_sla_seconds: 300
+  line_watcher_fallback_seconds: 210
+  ending_timeout_seconds: 240
+  end_cooldown_seconds: 120
+  start_cooldown_seconds: 300
+  auth_retry_seconds: 600
+  watchdog_interval_minutes: 5
+  watchdog_stale_seconds: 300
+  health_check_watcher_stale_seconds: 180
+  health_gate_interval_minutes: 3
+  health_gate_in_meeting_throttle_s: 570
+  health_gate_post_meeting_window_min: 90
+  health_gate_post_meeting_repeat_s: 900
+  health_gate_idle_repeat_s: 3600
+  line_recent_send_dedup_min: 90
+  line_lock_stale_seconds: 600
+  line_dispatch_timeout_seconds: 1800
+
+verification_gates:
+  - id: 1
+    name: "大廳探測（0 Token）"
+    command: '.\\start_watcher.ps1 -Once'
+    pass_criteria: 'ok=true, auth_required=false, source="programmatic"'
+  - id: 2
+    name: "橋接器與簽章自測"
+    command: '.\\start_bridge.ps1 && curl -X POST http://127.0.0.1:18765/test-webhook'
+    pass_criteria: 'jev_available=true, webhook_url_set=true, webhook_secret_set=true, status="sent"'
+  - id: 3
+    name: "巡檢閘門狀態機"
+    command: '.venv\\Scripts\\python.exe -I meet_health_check.py --gate'
+    pass_criteria: '輸出合法 JSON，閒置且 Watcher 正常時末行為 {"wakeAgent": false}'
+  - id: 4
+    name: "LINE 控制與傳檔 Dry-Run"
+    when: "line_backend != none"
+    command: 'python meet_line_controller.py simulate --dry-run && .venv\\Scripts\\python.exe -I send_meeting_word_line.py --dry-run'
+    pass_criteria: "合法 JSON actions；傳檔 dry-run exit_code=0 且無實際傳送"
+  - id: 5
+    name: "LINE 指定派工驗證"
+    when: "line_backend != none"
+    command: "於授權測試群組傳送：@Bot 幫我問系統維護：目前狀態如何？"
+    pass_criteria: "產生 .request.json 與 .result.json，原群組收到單行繁中摘要且無內部 ID 外洩"
+  - id: 6
+    name: "真人端到端會議驗證"
+    command: "2 位真人進預設會議超過 5 分鐘、分享投影片、點名小助手後全員離會"
+    pass_criteria: "入會無遮擋彈窗、Qwen3 轉錄運作、聊天室獲回覆、筆記含有效截圖、會後自動改名、在 SLA 內送達 LINE（若啟用）並釋放服務"

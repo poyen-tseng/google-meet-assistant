@@ -1,0 +1,10 @@
+{
+  "spool_dir": "{{OPENBOT_SHARED_DIR}}\\line_openbot_dispatch",
+  "agents": {
+    "系統維護": "{{AGENT_ID_MAINTAINER}}",
+    "會議小助手": "{{AGENT_ID_ASSISTANT}}",
+    "LINE控制者": "{{AGENT_ID_LINE_CORE}}",
+    "Word輸出": "{{AGENT_ID_WORD_EXPORTER}}",
+    "LINE傳送": "{{AGENT_ID_LINE_SENDER}}"
+  }
+}

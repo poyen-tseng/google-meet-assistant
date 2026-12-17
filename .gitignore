@@ -1,0 +1,12 @@
+# Local-only secret denylist and drift export outputs (never commit)
+.local-denylist.txt
+.local-denylist-hashes.txt
+live_state_snapshot.json
+generated_avatars/
+
+# Python / OS artifacts
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
+Thumbs.db

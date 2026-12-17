@@ -1,0 +1,17 @@
+- [總索引與版本對照](/README.md)
+- **正式版（Windows + GPU）**
+  - [系統全貌](/editions/windows-pro/README.md)
+  - [架構決策紀錄 (ADR)](/editions/windows-pro/adr.md)
+  - [1. 會議生命週期](/editions/windows-pro/lifecycle.md)
+  - [2. 代理、頭像與手動工作流](/editions/windows-pro/agents-and-avatars.md)
+  - [3. 四層維護與額度輪替](/editions/windows-pro/self-healing.md)
+  - [4. LINE 控制方案（linejs / line-re）](/editions/windows-pro/line-control.md)
+  - [5. 新電腦重建手順](/editions/windows-pro/rebuild.md)
+- **簡易版（Raspberry Pi 4B）**
+  - [三層輕量架構手冊](/editions/pi-lite/README.md)
+- **機器規格與工具（GitHub）**
+  - [正式版 manifest.yaml](https://github.com/poyen-tseng/google-meet-assistant/blob/main/editions/windows-pro/manifest.yaml)
+  - [正式版核心程式 src/](https://github.com/poyen-tseng/google-meet-assistant/tree/main/editions/windows-pro/src)
+  - [Manifest JSON Schema](https://github.com/poyen-tseng/google-meet-assistant/blob/main/schemas/edition-manifest.schema.json)
+  - [實機差異比對 export_live_state.py](https://github.com/poyen-tseng/google-meet-assistant/blob/main/scripts/export_live_state.py)
+  - [簡易版 manifest.yaml](https://github.com/poyen-tseng/google-meet-assistant/blob/main/editions/pi-lite/manifest.yaml)

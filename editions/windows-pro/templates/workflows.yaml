@@ -1,0 +1,93 @@
+schema_version: "2.0"
+edition: windows-pro
+notes: "兩條手動觸發 OpenBot Workflow 供人工介入與檢修；代理節點一律以 manifest.yaml 的 agent key 參照。"
+
+workflows:
+  - key: start_meet_assistant
+    title: "啟動 Meet 小助手"
+    trigger: manual
+    nodes:
+      - id: trigger
+        kind: trigger
+        trigger: manual
+      - id: start_services
+        kind: agent
+        agent_key: maintainer
+        task: |
+          啟動 Google Meet 小助手本機背景服務並檢查：
+          1. 執行 `& "{{OPENBOT_SHARED_DIR}}\google_meet_assistant\start_bridge.ps1"`，確認 ok=true、jev_available=true、webhook_url_set=true、webhook_secret_set=true。
+          2. 執行 `& "{{OPENBOT_SHARED_DIR}}\google_meet_assistant\start_whisper.ps1"`，確認有 model_device 與 device 欄位。
+          3. 若失敗，讀 meet_bridge.log 或 meet_whisper.log 尾端排錯並重試一次。
+          4. 呼叫 openbot.update_routine(agentId="{{AGENT_ID_WORD_EXPORTER}}", routineId="{{ROUTINE_ID_WORD_EXPORTER}}", active=true)。
+          回覆格式嚴格限定兩行，不附加其他文字：
+          第一行：READY 或 FAILED: {reason}
+          第二行：bridge pid={pid}; whisper pid={pid} model_device={device}
+      - id: check_ready
+        kind: condition
+        rule: "上一步的回覆是否以 READY 開頭？以 READY 開頭回答 yes，否則回答 no。"
+      - id: join_meeting
+        kind: agent
+        agent_key: assistant
+        task: |
+          加入 Google Meet 會議並開始監聽：
+          1. 讀取 {{OPENBOT_SHARED_DIR}}\google_meet_assistant\meet_config.json 的 meeting_url。
+          2. 確認目標會議已以 {{MEET_ACCOUNT_EMAIL}} 關閉麥克風與攝影機入會，並截圖確認無遮擋彈窗。
+          3. 確認繁體中文字幕開啟、meet_observer.js 已注入且頁內可存取 http://127.0.0.1:18765/health。
+          不要在聊天室發言。第一行回覆 JOINED 或 FAILED: {reason}，其後簡列會議網址、字幕語言與 health 狀態。
+      - id: notify_ok
+        kind: output
+        target: notify
+      - id: notify_fail
+        kind: output
+        target: notify
+    edges:
+      - { from: trigger, to: start_services }
+      - { from: start_services, to: check_ready }
+      - { from: check_ready, to: join_meeting, branch: yes }
+      - { from: join_meeting, to: notify_ok }
+      - { from: check_ready, to: notify_fail, branch: no }
+
+  - key: stop_meet_assistant
+    title: "結束 Meet 小助手"
+    trigger: manual
+    nodes:
+      - id: trigger
+        kind: trigger
+        trigger: manual
+      - id: final_notes_and_leave
+        kind: agent
+        agent_key: assistant
+        task: |
+          結束 Google Meet 監聽並補齊最後一次筆記：
+          1. 取得當日筆記檔路徑，將 meet_captions_state.json 中 seq > notes_cursor.json 的字幕整理附加並更新游標。
+          2. 離開會議並關閉會議分頁。
+          不要在聊天室發言。第一行回覆 LEFT 或 FAILED: {reason}，再用 1–3 行列筆記路徑與重點。
+      - id: word_rename_and_stop
+        kind: agent
+        agent_key: maintainer
+        task: |
+          輸出 Word、依報告人改名並停止背景服務與定時轉檔排程：
+          1. 呼叫 openbot.update_routine(agentId="{{AGENT_ID_WORD_EXPORTER}}", routineId="{{ROUTINE_ID_WORD_EXPORTER}}", active=false)。
+          2. 定位今日日期資料夾，執行 `& "{{NOTES_ROOT}}\_tools\MeetNotesToWord.exe" "{day_dir}" --no-open`（失敗重試一次）。
+          3. 挑出主要報告人（排除 {{PROFESSOR_NAME}} 與系統標籤），執行 rename_meeting_notes.ps1 同步改名 .md 與 .docx。
+          4. 執行 start_whisper.ps1 -Stop 與 start_bridge.ps1 -Stop，確認無殘留程序且埠 :18765 已釋放。
+          回覆格式嚴格兩行：
+          第一行：STOPPED 或 FAILED: {reason}
+          第二行：Word: {docx_path_or_error}
+      - id: send_to_line
+        kind: agent
+        agent_key: line_sender
+        when: "line_backend != none"
+        task: |
+          將本次會議 Word 筆記傳到授權 LINE 群組（已獲授權單檔單群單次免二次確認）：
+          1. 執行 send_meeting_word_line.py --source line_agent。
+          2. 若回報工具故障，通知 line_core_controller 與 maintainer。
+          回覆格式嚴格一行：SENT: {group} {docx}、SKIPPED: {reason} 或 FAILED: {reason}。
+      - id: notify
+        kind: output
+        target: notify
+    edges:
+      - { from: trigger, to: final_notes_and_leave }
+      - { from: final_notes_and_leave, to: word_rename_and_stop }
+      - { from: word_rename_and_stop, to: send_to_line }
+      - { from: send_to_line, to: notify }

@@ -3,324 +3,78 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="OpenBot Google Meet 助理系統總索引：導覽至現行 Windows 多代理正式版與 Raspberry Pi 4B 輕量簡易版的圖解架構頁與從零重建指南。">
-  <title>Google Meet 助理系統｜版本索引｜OpenBot</title>
+  <meta name="description" content="OpenBot Google Meet 助理系統文件庫（Docsify 檢視頁）：Windows 多代理正式版與 Raspberry Pi 4B 簡易版。">
+  <title>Google Meet 助理系統｜OpenBot 文件庫</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/docsify@4.13.1/lib/themes/vue.css">
   <style>
-    :root {
-      color-scheme: light;
-      --meet-bg: #f3f5ee;
-      --meet-paper: #fdfefa;
-      --meet-ink: #192e29;
-      --meet-muted: #475e56;
-      --meet-green: #17604b;
-      --meet-green-deep: #166534;
-      --meet-line: #cadace;
-      --meet-soft: #e5f0e7;
-      --meet-blue: #234f73;
-      --meet-sky: #e8f0f8;
-      --meet-purple: #6b307e;
-      --meet-lavender: #f4ecf7;
-      --meet-dark: #102f28;
-      --meet-accent: #d9f5a8;
-      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
-      scroll-padding-top: 104px;
+    :root { --theme-color: #166534; }
+    body { font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; }
+    .markdown-section { max-width: 960px; }
+    .markdown-section img[src*="assets/avatars/"] {
+      width: 56px; min-width: 56px; height: 56px; max-width: none;
+      border-radius: 13px; box-shadow: 0 3px 10px rgba(16, 47, 40, .16); vertical-align: middle;
     }
-    *, *::before, *::after { box-sizing: border-box; }
-    body { margin: 0; color: var(--meet-ink); background: var(--meet-bg); line-height: 1.65; }
-    h1, h2, h3, p { margin: 0; }
-    h1, h2, h3 { line-height: 1.24; }
-    code { font-family: "Cascadia Code", Consolas, monospace; font-size: .9em; background: #edf3ec; padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere; }
-    a { color: inherit; text-underline-offset: .22em; }
-    a:focus-visible { outline: 3px solid #20634d; outline-offset: 4px; }
-    .wrap { width: min(1110px, calc(100% - 52px)); margin-inline: auto; }
-    .topbar { position: sticky; top: 0; z-index: 2; background: var(--meet-bg); border-bottom: 1px solid var(--meet-line); }
-    .credits { padding-top: 9px; color: var(--meet-muted); font-size: .8rem; }
-    .top { min-height: 60px; display: flex; justify-content: space-between; align-items: center; gap: 6px 20px; }
-    .brand { display: inline-flex; gap: 9px; align-items: center; font-weight: 800; text-decoration: none; }
-    .brand::before { content: ""; width: 15px; height: 15px; border: 4px solid var(--meet-accent); background: var(--meet-green); border-radius: 4px; box-shadow: 0 0 0 1px var(--meet-green); }
-    nav { display: flex; flex-wrap: wrap; gap: 6px 20px; color: var(--meet-muted); font-size: .88rem; align-items: center; }
-    nav a { text-decoration: none; }
-    nav a:hover { text-decoration: underline; color: var(--meet-ink); }
-    main { padding-top: 24px; }
-    section { margin-block: 48px; }
-    h2 { font-size: clamp(1.48rem, 3vw, 2rem); letter-spacing: -.025em; margin-bottom: 14px; }
-    .lead { color: var(--meet-muted); margin-bottom: 18px; }
-    .hero {
-      border-radius: 22px; color: #f5faf3; padding: clamp(28px, 4.8vw, 56px);
-      background: radial-gradient(ellipse at 100% 0%, #2e6351, transparent 62%), var(--meet-dark);
+    .mermaid {
+      background: #f8fbf7; border: 1px solid #d5e3d8; border-radius: 12px;
+      padding: 14px; margin: 16px 0; overflow-x: auto; text-align: center;
     }
-    .hero .eyebrow {
-      display: inline-block; font-size: .8rem; font-weight: 700; letter-spacing: .04em;
-      padding: 4px 11px; border-radius: 999px; background: rgba(217, 245, 168, .15);
-      color: var(--meet-accent); border: 1px solid rgba(217, 245, 168, .35); margin-bottom: 14px;
-    }
-    .hero h1 { font-size: clamp(2.1rem, 5.4vw, 4.1rem); letter-spacing: -.04em; }
-    .hero h1 span { color: var(--meet-accent); display: inline-block; }
-    .hero p { font-size: clamp(.98rem, 2vw, 1.12rem); color: #ddecdf; margin-top: 14px; max-width: 760px; }
-
-    .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-    .card {
-      display: flex; flex-direction: column; justify-content: space-between;
-      padding: clamp(20px, 3vw, 28px); border-radius: 18px;
-      border: 1px solid var(--meet-line); background: var(--meet-paper);
-      transition: transform .15s ease, box-shadow .15s ease;
-    }
-    .card:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(16, 47, 40, .08); }
-    .card.primary { border: 2px solid var(--meet-green); background: linear-gradient(180deg, #f8fcf7 0%, var(--meet-paper) 55%); }
-    .card-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
-    .badge {
-      display: inline-flex; align-items: center; gap: 6px; font-size: .78rem; font-weight: 750;
-      padding: 4px 10px; border-radius: 999px;
-    }
-    .badge.prod { background: var(--meet-green); color: #f6fcf5; }
-    .badge.lite { background: var(--meet-sky); color: var(--meet-blue); border: 1px solid #c2d6ea; }
-    .card h3 { font-size: 1.42rem; color: var(--meet-ink); margin-bottom: 8px; }
-    .card .desc { color: var(--meet-muted); font-size: .95rem; margin-bottom: 16px; }
-    .tags { display: flex; flex-wrap: wrap; gap: 7px; list-style: none; padding: 0; margin: 0 0 18px; }
-    .tags li {
-      font-size: .8rem; padding: 4px 10px; border-radius: 8px;
-      background: var(--meet-soft); color: var(--meet-green); font-weight: 600;
-    }
-    .card.lite-card .tags li { background: var(--meet-sky); color: var(--meet-blue); }
-
-    .avatar-strip { display: flex; align-items: center; gap: 7px; margin: 4px 0 18px; flex-wrap: wrap; }
-    .avatar-strip span { font-size: .8rem; color: var(--meet-muted); margin-left: 4px; }
-    .av {
-      width: 34px; height: 34px; border-radius: 9px; display: inline-grid; place-items: center;
-      color: #fff; font-weight: 800; font-size: 11px; line-height: 1.05; text-align: center;
-      box-shadow: 0 2px 5px rgba(0, 0, 0, .12);
-    }
-    .av.g { background: var(--meet-green-deep); }
-    .av.p { background: var(--meet-purple); }
-    .av.l { background: #06c755; padding: 4px; }
-    .av.sm { font-size: 9px; }
-
-    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; padding-top: 8px; }
-    .btn {
-      display: inline-flex; align-items: center; gap: 7px; padding: 10px 16px; border-radius: 10px;
-      font-weight: 720; font-size: .92rem; text-decoration: none; border: 1px solid transparent;
-    }
-    .btn.solid { background: var(--meet-green); color: #f6fcf5; }
-    .btn.solid:hover { background: var(--meet-dark); }
-    .btn.blue { background: var(--meet-blue); color: #f5f9fc; }
-    .btn.blue:hover { background: #193b57; }
-    .btn.ghost { background: var(--meet-paper); color: var(--meet-ink); border-color: var(--meet-line); }
-    .btn.ghost:hover { background: var(--meet-soft); }
-
-    .panel {
-      padding: clamp(16px, 2.5vw, 24px); border: 1px solid var(--meet-line);
-      border-radius: 15px; background: var(--meet-paper); overflow-x: auto;
-    }
-    table.compare { width: 100%; border-collapse: collapse; font-size: .92rem; min-width: 620px; }
-    .compare th, .compare td { padding: 11px 12px; text-align: start; vertical-align: top; border-bottom: 1px solid var(--meet-line); }
-    .compare thead th { font-size: .88rem; color: var(--meet-muted); border-bottom: 2px solid var(--meet-line); }
-    .compare thead th.col-prod { color: var(--meet-green); }
-    .compare thead th.col-lite { color: var(--meet-blue); }
-    .compare tbody th { width: 18%; color: var(--meet-ink); font-weight: 740; }
-    .compare tbody td { color: var(--meet-muted); }
-    .compare tbody tr:last-child > * { border-bottom: 0; }
-
-    .map-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-    .map-box {
-      padding: 16px 18px; border: 1px solid var(--meet-line); border-radius: 12px; background: var(--meet-paper);
-    }
-    .map-box h3 { color: var(--meet-green); font-size: 1.02rem; margin-bottom: 8px; }
-    .map-box ul { margin: 0; padding-left: 18px; color: var(--meet-muted); font-size: .9rem; }
-    .map-box li + li { margin-top: 5px; }
-
-    .notice {
-      padding: 14px 18px; border-radius: 12px; border: 1px solid var(--meet-line);
-      background: var(--meet-soft); color: var(--meet-ink); font-size: .9rem;
-    }
-    footer { border-top: 1px solid var(--meet-line); margin-top: 44px; padding: 18px 0 34px; font-size: .85rem; color: var(--meet-muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
-
-    @media (max-width: 780px) {
-      .wrap { width: calc(100% - 28px); }
-      .topbar { position: static; }
-      .top { flex-wrap: wrap; padding-block: 10px; }
-      .cards, .map-grid { grid-template-columns: 1fr; }
-    }
-    @media print {
-      .topbar { position: static; }
-      nav { display: none; }
-      body { background: #fff; }
-      .hero, .card, .panel, .notice { print-color-adjust: exact; break-inside: avoid; }
-    }
+    .sidebar-nav strong { color: #166534; font-size: .92rem; }
   </style>
 </head>
-<body id="top">
-  <header class="topbar">
-    <p class="credits wrap">作者：曾柏諺 指導老師：羅一峰</p>
-    <div class="top wrap">
-      <a class="brand" href="#top">OpenBot｜Google Meet 助理系統</a>
-      <nav aria-label="索引導覽">
-        <a href="production.html">正式版圖解</a>
-        <a href="pi-lite.html">簡易版圖解</a>
-        <a href="#compare">版本比較</a>
-        <a href="#docs">重建文件索引</a>
-        <a href="https://github.com/poyen-tseng/google-meet-assistant">GitHub 儲存庫</a>
-      </nav>
-    </div>
-  </header>
-
-  <main class="wrap">
-    <div class="hero">
-      <span class="eyebrow">OpenBot 架構與重建索引</span>
-      <h1><span>Google Meet</span> 助理系統</h1>
-      <p>本儲存庫平行收錄兩套可從零重建的 OpenBot Google Meet 助理架構：一套是日常主力運作的 <strong>Windows + GPU 多代理正式版</strong>，另一套是低功耗的 <strong>Raspberry Pi 4B 輕量簡易版</strong>。請選擇要深入了解的版本。</p>
-    </div>
-
-    <section aria-labelledby="editions-title">
-      <h2 id="editions-title">選擇架構版本</h2>
-      <p class="lead">每個版本皆提供「HTML 視覺化圖解頁」與「Markdown 完整重建手冊」，讓新電腦可依文件一步步重現整套環境。</p>
-      <div class="cards">
-        <article class="card primary">
-          <div>
-            <div class="card-top">
-              <span class="badge prod">現行主力｜正式版</span>
-              <code>Windows + GPU + OpenBot</code>
-            </div>
-            <h3>多代理正式版助理系統</h3>
-            <p class="desc">24/7 雙會議大廳零 Token 監聽、實體不靜音 Edge 入會、本地 GPU Qwen3-ASR 1.7B 語音轉錄、會中即時回覆、四層自動巡檢維修與額度換模、原生 Windows LINE 雙向控制與跨代理派工，會後 5 分鐘內必達 Word 筆記。</p>
-            <div class="avatar-strip" aria-label="六大 OpenBot 代理頭像預覽">
-              <div class="av g" title="Meet助理｜系統維護">維護</div>
-              <div class="av g" title="Meet助理｜會議小助手">助手</div>
-              <div class="av g" title="Meet助理｜Word輸出">Word</div>
-              <div class="av g sm" title="Meet助理｜LINE傳送">LINE<br>傳送</div>
-              <div class="av p sm" title="Meet助理｜LINE控制者">LINE<br>控制</div>
-              <div class="av l" title="Line控制者">
-                <svg viewBox="0 0 64 64" width="24" height="24" aria-hidden="true">
-                  <path fill="#fff" d="M32 10C17.6 10 6 19.3 6 30.8c0 10.3 9.2 18.9 21.6 20.5.8.2 2 .5 2.3 1.2.3.6.2 1.6.1 2.2l-.4 2.2c-.1.7-.5 2.5 2.2 1.4 2.7-1.1 14.5-8.5 19.8-14.6C55.6 39.3 58 35.3 58 30.8 58 19.3 46.4 10 32 10z"/>
-                  <text x="32" y="36" text-anchor="middle" fill="#06c755" font-size="14" font-weight="900" font-family="system-ui, sans-serif">LINE</text>
-                </svg>
-              </div>
-              <span>6 位專任代理＋自訂識別頭像</span>
-            </div>
-            <ul class="tags" role="list">
-              <li>Qwen3-ASR 1.7B</li>
-              <li>實體 Edge＋v9 觀測</li>
-              <li>4 層自我維修</li>
-              <li>3 家強模型自動換模</li>
-              <li>LINE 控制與派工</li>
-              <li>會後 5 分鐘 SLA</li>
-            </ul>
-          </div>
-          <div class="actions">
-            <a class="btn solid" href="production.html">進入正式版圖解 →</a>
-            <a class="btn ghost" href="https://github.com/poyen-tseng/google-meet-assistant/blob/main/docs/production.md">Markdown 重建手冊</a>
-          </div>
-        </article>
-
-        <article class="card lite-card">
-          <div>
-            <div class="card-top">
-              <span class="badge lite">輕量旁路｜簡易版</span>
-              <code>Raspberry Pi 4B + Debian 13</code>
-            </div>
-            <h3>Raspberry Pi 4B 三層輕量版</h3>
-            <p class="desc">部署於低功耗單板電腦的精簡架構：Node.js＋Chromium 常駐程式 0 Token 看人數並每 3 分鐘切段，交由單一 OpenBot Workflow 與 2 位代理（筆記員、LINE 指令官）透過本機票號閘門完成定稿、LINE 傳檔與 Drive 歸檔。</p>
-            <ul class="tags" role="list">
-              <li>免 GPU／免本機 ASR</li>
-              <li>純 Meet 繁中字幕</li>
-              <li>2 位精簡代理</li>
-              <li>有界輸入防溢位</li>
-              <li>LINEJS HTTPS 常駐</li>
-              <li>25 項離線測試</li>
-            </ul>
-          </div>
-          <div class="actions">
-            <a class="btn blue" href="pi-lite.html">進入簡易版圖解 →</a>
-            <a class="btn ghost" href="https://github.com/poyen-tseng/google-meet-assistant/blob/main/docs/pi-lite.md">Markdown 重建手冊</a>
-          </div>
-        </article>
-      </div>
-    </section>
-
-    <section id="compare" aria-labelledby="compare-title">
-      <h2 id="compare-title">正式版 vs. 簡易版核心規格比較</h2>
-      <div class="panel">
-        <table class="compare" aria-label="版本差異對照">
-          <thead>
-            <tr>
-              <th scope="col">比較項目</th>
-              <th scope="col" class="col-prod">正式版（Windows 多代理）</th>
-              <th scope="col" class="col-lite">簡易版（Raspberry Pi 4B）</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <th scope="row">硬體與系統</th>
-              <td>Windows 10/11 PC＋NVIDIA GPU（如 RTX 5060 Ti 16 GB）、Word、Google Drive 桌面版、LINE 桌面版</td>
-              <td>Raspberry Pi 4B（4 GB RAM）、64 位元 Raspberry Pi OS（Debian 13）＋桌面環境</td>
-            </tr>
-            <tr>
-              <th scope="row">會議監聽與入會</th>
-              <td><code>meet_watcher.py</code> 雙分頁平行巡檢多會議室、擇一參與；實體不靜音 Edge（<code>:18767</code>）入會＋截圖視覺驗證</td>
-              <td>Node.js＋Chromium 每 30 秒探測單一預設會議（支援 LINE 邀請入會）；虛擬靜音麥克風／攝影機</td>
-            </tr>
-            <tr>
-              <th scope="row">語音與文字來源</th>
-              <td>WASAPI Loopback 本機 <strong>Qwen3-ASR-1.7B</strong>（自動暫停本機 LLM，失敗降級 <code>faster-whisper</code>）＋Meet 字幕借用講者名＋簡報截圖</td>
-              <td>僅讀 Google Meet 繁中即時字幕＋簡報截圖（不錄音、不跑本機語音轉錄）</td>
-            </tr>
-            <tr>
-              <th scope="row">代理與頭像編制</th>
-              <td><strong>6 位專任代理</strong>（系統維護、會議小助手、Word 輸出、LINE 傳送、Meet LINE 控制者、LINE 控制者），配三色 512×512 頭像</td>
-              <td><strong>2 位代理</strong>（Meet 會議筆記員、LINE 會議指令官），靠每次開新工作階段與 1500 字滾動摘要控管 context</td>
-            </tr>
-            <tr>
-              <th scope="row">會中即時回覆</th>
-              <td>支援：TypeSafe JEV 意圖判斷喚醒詞，透過 Edge 控制 API 直接張貼至 Meet 聊天室</td>
-              <td>尚未開放（專注分段筆記與會後交付）</td>
-            </tr>
-            <tr>
-              <th scope="row">自我維修機制</th>
-              <td><strong>4 層自癒</strong>：OS 看門狗、Edge 清彈窗與重連、3 分鐘 0 Token 健康閘門、維護者會後 5 分鐘補傳與三家強模型額度輪替</td>
-              <td>本機佇列重送（最多 6 次）、程式端完成標記與每場交付收據防重複</td>
-            </tr>
-            <tr>
-              <th scope="row">LINE 控制與傳檔</th>
-              <td>原生 Windows LINE（<code>line-re-live</code> 記憶體讀取＋UIA 背景操作，鎖屏可傳檔）；支援群組控制與指定代理派工</td>
-              <td><code>@evex-dev/linejs</code> 程式庫 HTTPS 直連（免裝桌面 LINE），支援固定指令與問答</td>
-            </tr>
-            <tr>
-              <th scope="row">會後命名與交付</th>
-              <td>依主要報告人自動同步改名為 <code>YYYY-MM-DD_會議筆記_人名.md/.docx</code>，Word COM 轉檔並於 5 分鐘內傳送至 LINE</td>
-              <td><code>flow.py seal</code> 產 Word 後並行送往 LINE 與 Google Drive 歸檔並逐份回讀驗證</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="docs" aria-labelledby="docs-title">
-      <h2 id="docs-title">文件索引與儲存庫導覽</h2>
-      <div class="map-grid">
-        <div class="map-box">
-          <h3>HTML 視覺化導覽頁（GitHub Pages）</h3>
-          <ul>
-            <li><a href="index.html"><code>index.html</code></a>：本索引首頁與版本比較</li>
-            <li><a href="production.html"><code>production.html</code></a>：正式版完整流程、頭像圖示、自癒與 LINE 控制圖解</li>
-            <li><a href="pi-lite.html"><code>pi-lite.html</code></a>：Raspberry Pi 4B 簡易版三層架構圖解</li>
-          </ul>
-        </div>
-        <div class="map-box">
-          <h3>Markdown 完整重建手冊（GitHub）</h3>
-          <ul>
-            <li><a href="https://github.com/poyen-tseng/google-meet-assistant/blob/main/README.md"><code>README.md</code></a>：Markdown 總索引與快速導航</li>
-            <li><a href="https://github.com/poyen-tseng/google-meet-assistant/blob/main/docs/production.md"><code>docs/production.md</code></a>：正式版從零重建手冊（含設定範本、頭像腳本與六關驗收）</li>
-            <li><a href="https://github.com/poyen-tseng/google-meet-assistant/blob/main/docs/pi-lite.md"><code>docs/pi-lite.md</code></a>：Raspberry Pi 4B 簡易版重建與驗收指南</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <p class="notice"><strong>隱私與安全說明：</strong>本公開儲存庫僅收錄系統架構、工作流設計與去敏重建說明。實際程式碼、帳號、授權群組與成員識別碼（MID）、會議連結代碼、筆記內容與所有簽章密鑰／API 金鑰均保留於部署主機與 OpenBot Vault，絕不提交至公開庫。</p>
-  </main>
-
-  <footer class="wrap">
-    <span>OpenBot Google Meet 助理系統文件索引</span>
-    <a href="https://github.com/poyen-tseng/google-meet-assistant">GitHub 原始檔</a>
-  </footer>
+<body>
+  <div id="app">載入文件中…</div>
+  <script>
+    const RAW_EXT = /\.(yaml|yml|json|py|cmd|ps1|sh|js|cs|svg)(\?.*)?$/i;
+    window.$docsify = {
+      name: 'Google Meet 助理系統',
+      repo: 'poyen-tseng/google-meet-assistant',
+      loadSidebar: true,
+      alias: { '/.*/_sidebar.md': '/_sidebar.md' },
+      relativePath: true,
+      subMaxLevel: 3,
+      auto2top: true,
+      search: { placeholder: '搜尋文件…', noData: '找不到符合內容', depth: 3 },
+      markdown: {
+        renderer: {
+          code(code, lang) {
+            if (lang === 'mermaid') {
+              const esc = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+              return '<div class="mermaid">' + esc + '</div>';
+            }
+            return this.origin.code.apply(this, arguments);
+          }
+        }
+      },
+      plugins: [
+        function (hook) {
+          hook.doneEach(function () {
+            document.querySelectorAll('.markdown-section a[href], .sidebar-nav a[href]').forEach(function (a) {
+              const href = a.getAttribute('href') || '';
+              if (href.startsWith('#/') && RAW_EXT.test(href)) {
+                a.setAttribute('href', href.slice(2));
+                a.setAttribute('target', '_blank');
+                a.setAttribute('rel', 'noopener');
+              } else if (!href.startsWith('#') && !href.startsWith('http') && RAW_EXT.test(href)) {
+                a.setAttribute('target', '_blank');
+                a.setAttribute('rel', 'noopener');
+              }
+            });
+            if (window.mermaid) {
+              mermaid.run({ querySelector: '.markdown-section .mermaid' });
+            }
+          });
+        }
+      ]
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/docsify@4.13.1/lib/docsify.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docsify@4.13.1/lib/plugins/search.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-yaml.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-json.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-python.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-powershell.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/prismjs@1.30.0/components/prism-bash.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11.17.2/dist/mermaid.min.js"></script>
+  <script>mermaid.initialize({ startOnLoad: false, theme: 'base', themeVariables: { primaryColor: '#e5f0e7', primaryTextColor: '#192e29', primaryBorderColor: '#17604b', lineColor: '#475e56', secondaryColor: '#e8f0f8', tertiaryColor: '#f3eaf7' } });</script>
 </body>
 </html>

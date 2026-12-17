@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 512 512" role="img" aria-label="Line控制者頭像">
+  <rect width="512" height="512" rx="96" fill="#06C755"/>
+  <path fill="#FFFFFF" d="M256 96C146 96 56 168 56 256c0 79 71 145 167 157 6 1 15 4 17 9 2 5 1 12 1 17l-3 17c-1 5-4 19 17 11 21-9 112-66 153-113 28-31 48-61 48-98 0-88-90-160-200-160z"/>
+  <text x="256" y="294" text-anchor="middle" fill="#06C755" font-size="108" font-weight="900" font-family="'Segoe UI',Arial,sans-serif">LINE</text>
+</svg>

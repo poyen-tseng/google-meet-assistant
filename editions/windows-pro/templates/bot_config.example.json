@@ -1,0 +1,21 @@
+{
+  "admins": ["{{COMMANDER_MID_1}}"],
+  "self_mid": "{{BOT_MID}}",
+  "mention": "@Bot",
+  "backend": "antigravity",
+  "model": "{{AI_MODEL_NAME}}",
+  "fallback_backends": ["openai"],
+  "file_roots": ["{{OPENBOT_SHARED_DIR}}"],
+  "room_plugins": [
+    "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\meet_line_controller.py"
+  ],
+  "openbot_dispatch": {
+    "rooms": ["{{LINE_GROUP_ROOM_MID}}"],
+    "targets": ["系統維護", "會議小助手", "LINE控制者", "Word輸出", "LINE傳送"],
+    "webhook_url": "{{OPENBOT_LINE_DISPATCH_WEBHOOK_URL}}",
+    "dir": "{{OPENBOT_SHARED_DIR}}\\line_openbot_dispatch",
+    "secret_env": "OPENBOT_LINE_DISPATCH_SECRET",
+    "secret_files": ["{{LOCAL_SECRET_FILE_PATH}}"],
+    "timeout_s": 1800
+  }
+}

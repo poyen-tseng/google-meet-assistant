@@ -1,0 +1,375 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://poyen-tseng.github.io/google-meet-assistant/schemas/edition-manifest.schema.json",
+  "title": "Google Meet Assistant Edition Manifest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "edition",
+    "display_name",
+    "status",
+    "summary",
+    "observed_baseline",
+    "host_requirements",
+    "placeholders",
+    "templates",
+    "verification_gates"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "2.0"
+    },
+    "edition": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]+$"
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": ["production", "deployed_external_src", "experimental", "archived"]
+    },
+    "status_note": {
+      "type": "string"
+    },
+    "summary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "observed_baseline": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["verified_on", "host"],
+      "properties": {
+        "verified_on": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "host": {
+          "type": "string",
+          "minLength": 1
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "host_requirements": {
+      "type": "object"
+    },
+    "interactive_decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "ask_before_step", "question", "options"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "ask_before_step": { "type": "string" },
+          "question": { "type": "string" },
+          "default_option": { "type": "string" },
+          "options": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["key", "label", "summary"],
+              "properties": {
+                "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+                "label": { "type": "string" },
+                "summary": { "type": "string" },
+                "pros": { "type": "array", "items": { "type": "string" } },
+                "cons": { "type": "array", "items": { "type": "string" } },
+                "repo": { "type": ["string", "null"] },
+                "branch": { "type": ["string", "null"] },
+                "package": { "type": ["string", "null"] }
+              }
+            }
+          }
+        }
+      }
+    },
+    "placeholders": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "required", "description"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "when": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": ["user", "openbot_generated", "host_environment", "optional_feature"]
+          },
+          "example": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "secrets_never_in_git": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "storage", "purpose"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "storage": { "type": "string", "minLength": 1 },
+          "purpose": { "type": "string", "minLength": 1 },
+          "when": { "type": "string" }
+        }
+      }
+    },
+    "python_environments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "python", "packages"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "path": { "type": ["string", "null"] },
+          "python": { "type": "string" },
+          "index_url_extra": { "type": "string" },
+          "packages": { "type": "array", "items": { "type": "string" } },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["repo", "local_dir"],
+              "properties": {
+                "repo": { "type": "string" },
+                "local_dir": { "type": "string" }
+              }
+            }
+          },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "source_tree": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["in_repo", "files"],
+      "properties": {
+        "in_repo": { "type": "boolean" },
+        "notes": { "type": "string" },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["repo_path", "deploy_target", "role"],
+            "properties": {
+              "repo_path": { "type": ["string", "null"] },
+              "deploy_target": { "type": "string" },
+              "role": { "type": "string" },
+              "encoding": { "type": "string" },
+              "build_step": { "type": "string" },
+              "flags": { "type": "array", "items": { "type": "string" } }
+            }
+          }
+        }
+      }
+    },
+    "external_dependencies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "kind", "role"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "kind": { "type": "string", "enum": ["git_repo", "npm_package", "optional_host_script"] },
+          "url": { "type": "string" },
+          "branch": { "type": "string" },
+          "package": { "type": "string" },
+          "when": { "type": "string" },
+          "role": { "type": "string" },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "services_and_ports": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["key", "lifecycle"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "script": { "type": ["string", "null"] },
+          "scheduled_task": { "type": ["string", "null"] },
+          "systemd_unit": { "type": ["string", "null"] },
+          "lifecycle": { "type": "string" },
+          "port": { "type": ["integer", "null"] },
+          "endpoints": { "type": "array", "items": { "type": "string" } },
+          "mutex": { "type": "string" },
+          "status_file": { "type": "string" },
+          "when": { "type": "string" },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+    "strong_model_pool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["policy", "automatic_backup", "models"],
+      "properties": {
+        "policy": { "type": "string" },
+        "automatic_backup": { "type": "boolean" },
+        "models": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["key", "provider", "model"],
+            "properties": {
+              "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+              "provider": { "type": "string" },
+              "model": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "openbot_scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["section_name"],
+      "properties": {
+        "section_name": { "type": "string" },
+        "notes": { "type": "string" }
+      }
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "display_name", "template", "scope"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "display_name": { "type": "string" },
+          "template": { "type": "string" },
+          "scope": { "type": "string", "enum": ["agent", "rebuild_setup"] },
+          "when": { "type": "string" }
+        }
+      }
+    },
+    "agents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["key", "name", "role"],
+        "properties": {
+          "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "name": { "type": "string" },
+          "title": { "type": "string" },
+          "role": { "type": "string" },
+          "when": { "type": "string" },
+          "model_key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+          "reasoning_effort": { "type": "string", "enum": ["low", "medium", "high"] },
+          "backup_model_keys": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
+          },
+          "permissions": { "type": "string" },
+          "computer_use": { "type": "boolean" },
+          "browser_profile": { "type": "string" },
+          "avatar": {
+            "type": "object",
+            "required": ["file", "svg_preview", "bg_hex", "size"],
+            "properties": {
+              "file": { "type": "string" },
+              "svg_preview": { "type": "string" },
+              "bg_hex": { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" },
+              "text_lines": { "type": "array", "items": { "type": "string" } },
+              "style": { "type": "string" },
+              "size": { "type": "string" }
+            }
+          },
+          "skill_keys": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
+          },
+          "agents_md_template": { "type": "string" },
+          "extra_workspace_files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["source", "dest"],
+              "properties": {
+                "source": { "type": "string" },
+                "dest": { "type": "string" },
+                "notes": { "type": "string" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "line_dispatch_whitelist": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["alias", "agent_key"],
+        "properties": {
+          "alias": { "type": "string" },
+          "agent_key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
+        }
+      }
+    },
+    "templates": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "sla_and_timing": {
+      "type": "object",
+      "additionalProperties": {
+        "type": ["integer", "number", "string"]
+      }
+    },
+    "openbot_workflows_summary": {
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "verification_gates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "command", "pass_criteria"],
+        "properties": {
+          "id": { "type": "integer", "minimum": 1 },
+          "name": { "type": "string" },
+          "when": { "type": "string" },
+          "command": { "type": "string" },
+          "pass_criteria": { "type": "string" }
+        }
+      }
+    }
+  }
+}

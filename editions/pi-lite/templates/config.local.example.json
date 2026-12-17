@@ -1,0 +1,33 @@
+{
+  "default_meeting_url": "https://meet.google.com/{{MEET_CODE_1}}",
+  "meet": {
+    "poll_interval_s": 30,
+    "min_humans_to_join": 2,
+    "join_stable_confirm_s": 15,
+    "chunk_interval_s": 180,
+    "leave_below_threshold_s": 120,
+    "max_meeting_hours": 4,
+    "caption_language": "華語（繁體）",
+    "local_api_bind": "127.0.0.1:8787"
+  },
+  "workflow": {
+    "webhook_url": "{{OPENBOT_PI_WORKFLOW_WEBHOOK_URL}}",
+    "secret_vault_key": "WEBHOOK_SIGNING_SECRET",
+    "rolling_summary_max_chars": 1500,
+    "queue_retry_chunk_min": 3,
+    "queue_retry_final_min": 8,
+    "queue_max_retries": 6
+  },
+  "line": {
+    "transport": "https",
+    "local_api_bind": "127.0.0.1:8788",
+    "authorized_rooms": ["{{LINE_GROUP_ROOM_MID}}"],
+    "delivery_room": "{{LINE_GROUP_ROOM_MID}}",
+    "wake_keywords": ["@Bot", "小助手"],
+    "message_webhook_url": "{{OPENBOT_PI_LINE_WEBHOOK_URL}}"
+  },
+  "drive": {
+    "root_folder_id": "{{GOOGLE_DRIVE_FOLDER_ID}}",
+    "timezone": "Asia/Taipei"
+  }
+}

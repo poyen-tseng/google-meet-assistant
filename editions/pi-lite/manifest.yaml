@@ -1,0 +1,127 @@
+schema_version: "2.0"
+edition: pi-lite
+display_name: "簡易版｜Raspberry Pi 4B 三層輕量架構"
+status: deployed_external_src
+status_note: "已獨立部署於 Raspberry Pi 4B 主機，但 Pi 端程式原始碼（src/*.mjs、bin/flow.py 等）尚未匯入本儲存庫；本目錄目前僅提供架構藍圖與去敏設定範本。"
+summary: "低功耗、免 GPU、免本機語音轉錄的 24/7 輕量架構：Pi 常駐程式監看會議與切段繁中字幕，由單一 OpenBot Workflow 與 2 位代理經票號閘門完成定稿、@evex-dev/linejs 傳檔與 Google Drive 歸檔。"
+
+observed_baseline:
+  verified_on: "2026-12-17"
+  host: "Raspberry Pi 4B (4 GB RAM, 64-bit Raspberry Pi OS Debian 13)"
+  notes: "Workflow 已透過模擬票驗證分段與定稿；真實會議端到端 LINE 傳檔與 Google Drive 歸檔仍待首場實測驗證。"
+
+host_requirements:
+  hardware: "Raspberry Pi 4B (4 GB RAM)"
+  os: "64-bit Raspberry Pi OS (Debian 13 trixie) with Desktop Environment"
+  runtime:
+    - "Node.js 24"
+    - "System Chromium"
+    - "Python 3"
+  npm_packages:
+    runtime:
+      - "@evex-dev/linejs"
+      - "@evex-dev/linejs-cli"
+      - "playwright-core"
+      - "docx"
+      - "qrcode"
+    dev_test:
+      - "linkedom"
+
+placeholders:
+  - { name: "MEET_CODE_1", required: true, source: "user", example: "abc-defg-hij", description: "預設監聽 Google Meet 會議代碼" }
+  - { name: "OPENBOT_PI_WORKFLOW_WEBHOOK_URL", required: true, source: "openbot_generated", description: "OpenBot Workflow 簽章 Webhook 網址" }
+  - { name: "LINE_GROUP_ROOM_MID", required: true, source: "user", description: "授權 LINE 群組 room mid" }
+  - { name: "OPENBOT_PI_LINE_WEBHOOK_URL", required: true, source: "openbot_generated", description: "LINE 開放問答 line.message Webhook 網址" }
+  - { name: "GOOGLE_DRIVE_FOLDER_ID", required: true, source: "user", description: "Google Drive 會議筆記歸檔根資料夾 ID" }
+
+secrets_never_in_git:
+  - name: "WEBHOOK_SIGNING_SECRET"
+    storage: "OpenBot Vault"
+    purpose: "驗證 Pi 端與 OpenBot Workflow 之間的 HMAC 簽章"
+
+source_tree:
+  in_repo: false
+  notes: "以下模組路徑為 Raspberry Pi 主機端預期結構，原始碼尚未提交至本儲存庫。"
+  files:
+    - { repo_path: null, deploy_target: "src/meet-bot.mjs", role: "會議控制、虛擬音視訊入會與自動離會" }
+    - { repo_path: null, deploy_target: "src/meet-lobby.mjs", role: "入會前大廳人數判讀（保守原則）" }
+    - { repo_path: null, deploy_target: "src/caption-observer.js", role: "Meet 頁內即時字幕觀察" }
+    - { repo_path: null, deploy_target: "src/caption-controls.mjs", role: "鎖定繁體中文字幕並讀回驗證" }
+    - { repo_path: null, deploy_target: "src/workflow.mjs", role: "本機落盤佇列、32-hex 票號簽發與 HMAC 發送" }
+    - { repo_path: null, deploy_target: "bin/flow.py", role: "OpenBot 唯一交接閘門（next / commit / seal / line / drive）" }
+    - { repo_path: null, deploy_target: "src/line-service.mjs", role: "@evex-dev/linejs HTTPS 直連常駐服務" }
+    - { repo_path: null, deploy_target: "bin/make-docx.mjs", role: "使用 docx 套件產出 Word 會議筆記" }
+    - { repo_path: null, deploy_target: "bin/meetctl", role: "狀態查詢、開關監看、離會與 RTC 診斷" }
+
+external_dependencies:
+  - key: linejs
+    kind: npm_package
+    url: "https://github.com/evex-dev/linejs"
+    package: "@evex-dev/linejs"
+    role: "HTTPS 直連 LINE 用戶端常駐服務（免裝桌面版 LINE）"
+
+services_and_ports:
+  - key: meet_pi_meet
+    systemd_unit: "meet-pi-meet"
+    lifecycle: "systemd 使用者服務常駐"
+    port: 8787
+    notes: "大廳巡檢、虛擬靜音入會、繁中字幕擷取、切段截圖與本機事件佇列"
+  - key: meet_pi_line
+    systemd_unit: "meet-pi-line"
+    lifecycle: "systemd 使用者服務常駐"
+    port: 8788
+    notes: "LINEJS HTTPS 直連收訊、固定指令直接處理與 line.message Webhook 轉發"
+
+agents:
+  - key: pi_note_taker
+    name: "Meet 會議筆記員"
+    role: "透過 bin/flow.py 完成分段滾動摘要與會後定稿驗證"
+  - key: pi_line_commander
+    name: "LINE 會議指令官"
+    role: "處理 line.message Webhook 開放問答並回覆原聊天室（每則新工作階段）"
+
+openbot_workflows_summary:
+  - key: pi_meet_secretary
+    name: "Google Meet 自動會議秘書系統"
+    trigger: "signed_webhook (phase: chunk | final, ticket: 32-hex)"
+    branches:
+      chunk: ["flow.py next", "flow.py commit"]
+      final: ["補齊尾段", "flow.py seal", "ready=yes -> 並行執行 flow.py line 與 flow.py drive"]
+
+templates:
+  config_local: "templates/config.local.example.json"
+
+sla_and_timing:
+  lobby_poll_interval_s: 30
+  min_humans_to_join: 2
+  join_stable_confirm_s: 15
+  chunk_interval_s: 180
+  leave_below_threshold_s: 120
+  max_meeting_hours: 4
+  rolling_summary_max_chars: 1500
+  queue_retry_chunk_min: 3
+  queue_retry_final_min: 8
+  queue_max_retries: 6
+  workflow_switch_file: "data/workflow/enabled"
+
+verification_gates:
+  - id: 1
+    name: "系統與常駐服務"
+    command: "npm install && systemctl --user enable --now meet-pi-meet meet-pi-line"
+    pass_criteria: "兩個 systemd 使用者服務處於 active (running)"
+  - id: 2
+    name: "Google 帳號登入"
+    command: "bin/google-login.sh && bin/meetctl check-login"
+    pass_criteria: "check-login 回傳登入有效"
+  - id: 3
+    name: "LINEJS 登入與授權群組"
+    command: "bin/line-admin.sh auth login"
+    pass_criteria: "登入助理專用帳號並將群組 mid 寫入 config.local.json"
+  - id: 4
+    name: "單元測試與模擬票 Dry-Run"
+    command: "node --test test/*.test.mjs"
+    pass_criteria: "25 項單元測試全數通過；demo ticket 只產出本機 dry-run 紀錄"
+  - id: 5
+    name: "真人會議與長時穩定性"
+    command: "2 位真人進入預設會議 > 3 分鐘，並連續試跑 30 分鐘以上"
+    pass_criteria: "入會、鎖定繁中字幕、定稿後 LINE 收 Word、Drive 歸檔且記憶體／溫度穩定"

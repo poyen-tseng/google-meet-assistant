@@ -1,54 +1,75 @@
 # Google Meet 助理系統（OpenBot）
 
-> 本儲存庫收錄兩套平行維護的 **OpenBot Google Meet 助理系統**架構說明與從零重建指南：**現行 Windows 多代理正式版**，以及 **Raspberry Pi 4B 輕量簡易版**。
-
-- 🌐 **線上圖解總索引（GitHub Pages）**：[https://poyen-tseng.github.io/google-meet-assistant/](https://poyen-tseng.github.io/google-meet-assistant/)
-  - 📘 [正式版圖解頁面（Windows + GPU + OpenBot 多代理）](https://poyen-tseng.github.io/google-meet-assistant/production.html)
-  - 📗 [簡易版圖解頁面（Raspberry Pi 4B 三層輕量架構）](https://poyen-tseng.github.io/google-meet-assistant/pi-lite.html)
+> 作者：曾柏諺 ｜ 指導老師：羅一峰  
+> 線上瀏覽：[GitHub Pages（Docsify 檢視頁）](https://poyen-tseng.github.io/google-meet-assistant/)  
+> 結構原則：**所有數值、模型清單、套件清單、代理鍵值、佔位符與驗收標準僅在 `manifest.yaml` 維護一份**（受 [edition-manifest.schema.json](schemas/edition-manifest.schema.json) 與 CI 約束）；Markdown 只記錄架構流程、操作指引與設計取捨（ADR）。
 
 ---
 
-## 版本索引與文件導覽
+## 一、版本對照
 
-| 版本 | 適用情境 | Markdown 完整重建文件 | HTML 圖解導覽頁 |
-| :--- | :--- | :--- | :--- |
-| **正式版（現行主力）**<br>Windows + GPU + OpenBot 多代理 | 實驗室／個人桌機長期常駐；需要本地 GPU 高精準語音轉錄、雙會議室監聽、會中即時回應、4 層自動巡檢自癒與 LINE 雙向控制／派工 | [`docs/production.md`](docs/production.md) | [`production.html`](https://poyen-tseng.github.io/google-meet-assistant/production.html) |
-| **簡易版（輕量部署）**<br>Raspberry Pi 4B 三層架構 | 低功耗單板電腦 24 小時待命；不依賴 GPU 與本機語音辨識，只讀 Meet 內建字幕、以最小雙代理結構完成分段摘要、Word 與 Drive 歸檔 | [`docs/pi-lite.md`](docs/pi-lite.md) | [`pi-lite.html`](https://poyen-tseng.github.io/google-meet-assistant/pi-lite.html) |
-
----
-
-## 兩套版本核心差異一覽
-
-| 比較項目 | 正式版（Windows 多代理） | 簡易版（Raspberry Pi 4B） |
+| 項目 | 正式版（`windows-pro`） | 簡易版（`pi-lite`） |
 | :--- | :--- | :--- |
-| **部署主機** | Windows 10/11 PC（建議配備 NVIDIA GPU） | Raspberry Pi 4B（4 GB RAM，64 位元 Raspberry Pi OS） |
-| **入會與瀏覽器** | 實體不靜音 Microsoft Edge（`meet_edge_runner.py`，port `18767`）＋ Headless Edge 雙分頁大廳巡檢 | Node.js + Playwright 控制系統 Chromium（搭配虛擬靜音麥克風與測試攝影機） |
-| **語音／文字來源** | WASAPI Loopback 本機 GPU **Qwen3-ASR-1.7B**（自動備援 `faster-whisper`）＋ Meet 字幕借用發言人姓名＋簡報畫面截圖 | 僅讀 Google Meet 繁體中文即時字幕＋簡報畫面截圖（不錄音、不用本機 ASR） |
-| **監聽能力** | 支援多會議室優先清單平行巡檢、擇一參與、個別網址冷卻 | 預設會議室每 30 秒巡檢＋可由 LINE 邀請加入其他會議 |
-| **OpenBot 代理編制** | **6 位專任代理**（系統維護、會議小助手、Word 輸出、LINE 傳送、Meet LINE 控制者、LINE 控制者），附統一色系 512×512 識別頭像 | **2 位精簡代理**（Meet 會議筆記員、LINE 會議指令官） |
-| **自動化編排** | 本機常駐狀態機（`meet_watcher.py`）＋本機橋接器（`18765`）＋ Webhook 事件（`meet.start` / `notes.tick` / `jev.trigger` / `meet.end`）＋手動啟停 Workflow | 本機事件佇列與票號閘門（`bin/flow.py`）＋單一 Webhook 觸發的 OpenBot Workflow |
-| **會中即時互動** | 支援（TypeSafe JEV 意圖判斷，自動於 Meet 聊天室回覆） | 尚未開放（專注會議記錄） |
-| **自我維修與自癒** | **4 層自癒架構**：OS 看門狗、Edge 彈窗／重連自救、3 分鐘省 Token 巡檢閘門、維護者主動補傳 LINE 與三家強模型額度自動輪替 | 本機事件佇列重送（最多 6 次）與每場傳送收據防重機制 |
-| **LINE 整合方式** | 原生 Windows LINE 桌面版（`line-re-live` 記憶體讀取＋UIA 背景操作，鎖屏仍可傳檔），支援雙向控制與 OpenBot 跨代理派工；會後 **5 分鐘內**必達 Word | `@evex-dev/linejs` 程式庫 HTTPS 直連常駐（免裝桌面版 LINE），支援固定指令與問答 |
-| **筆記儲存與 Word 匯出** | Google Drive 同步目錄（`<會議代碼>/<YYYY-MM-DD>/`），會後自動依主要報告人改名為 `YYYY-MM-DD_會議筆記_人名.md/.docx`；由 `MeetNotesToWord.exe` 透過 Word COM 內嵌圖片轉檔 | Pi 本機暫存並透過 `docx` 套件產 Word，會後並行交付 LINE 群組與 Google Drive 歸檔 |
+| **狀態** | `production`（核心 24 支程式碼已去敏收錄於 `src/`） | `deployed_external_src`（部署於 Pi 4B；Pi 端原始碼尚未匯入本庫） |
+| **入口與藍圖** | [總覽](editions/windows-pro/README.md) ｜ [manifest.yaml](editions/windows-pro/manifest.yaml) | [手冊](editions/pi-lite/README.md) ｜ [manifest.yaml](editions/pi-lite/manifest.yaml) |
+| **主機與基準** | Windows 10/11 + NVIDIA GPU（2026-12-17 實測 RTX 5060 Ti 16 GB） | Raspberry Pi 4B 4 GB + Debian 13 + Node.js 24 |
+| **監聽與入會** | Headless Edge 多分頁巡檢＋實體不靜音 Edge 入會（`src/google_meet_assistant/meet_edge_runner.py`） | Playwright 系統 Chromium＋虛擬靜音裝置（單一預設會議） |
+| **語音／文字** | WASAPI Loopback → 本地 `Qwen3-ASR-1.7B`（降級 `faster-whisper`）＋Meet 字幕講者提示 | 僅讀 Meet 繁體中文字幕（不錄音、無本地 ASR） |
+| **代理編制** | 最多 6 位專任代理（依是否啟用 LINE 調整），附 512×512 頭像 | 2 位代理（筆記員＋指令官）＋本機 `flow.py` 票號閘門 |
+| **會中即時回覆** | 支援（`decision_engine.py` + `:18767/chat`） | 未支援 |
+| **LINE 控制方案** | **重建時由擁有者二選一**：輕量 [`evex-dev/linejs`](https://github.com/evex-dev/linejs) 或原生桌面 [`poyen-tseng/line-re`](https://github.com/poyen-tseng/line-re)（`windows-support`），亦可停用 | 固定使用 `@evex-dev/linejs`（HTTPS 直連） |
 
 ---
 
-## 儲存庫目錄結構
+## 二、交給另一台電腦的 OpenBot 重建
+
+在已安裝 OpenBot 的 Windows 電腦上貼上以下提示詞：
 
 ```text
-google-meet-assistant/
-├── README.md              # 本檔：Markdown 總索引與版本比較
-├── index.html             # GitHub Pages 入口索引頁
-├── production.html        # 正式版圖解網頁（Windows 多代理＋頭像＋自癒＋LINE 控制）
-├── pi-lite.html           # 簡易版圖解網頁（Raspberry Pi 4B 三層架構）
-└── docs/
-    ├── production.md      # 正式版完整架構與新電腦從零重建手冊
-    └── pi-lite.md         # 簡易版完整架構與 Pi 4B 重建手冊
+請讀取儲存庫 https://github.com/poyen-tseng/google-meet-assistant，
+依照 editions/windows-pro/manifest.yaml、editions/windows-pro/rebuild.md、
+editions/windows-pro/src/ 與 templates/ 在這台電腦重建 Google Meet 助理系統。
+開始部署前，請先依 manifest.yaml 的 interactive_decisions 詢問我要選哪一種 LINE 控制方案
+（linejs 輕量免裝桌面版／line-re 原生 Windows 桌面版／暫不啟用 LINE），
+確認後再列出對應需要收集的 placeholders 與本機密鑰（切勿在聊天室或 Git 貼入密鑰或個資），
+最後依序完成部署與 manifest.yaml#verification_gates 驗收。
 ```
 
 ---
 
-## 隱私與安全約定
+## 三、儲存庫結構
 
-本公開儲存庫**僅存放系統架構說明、流程設計、去敏設定範本與重建步驟**。實際程式碼、Google／LINE 帳號、授權聊天室與成員識別碼（MID）、會議連結代碼、會議筆記內容、以及所有 Webhook 簽章密鑰與 API 金鑰都只留在本機部署環境與 OpenBot Vault 中，**嚴禁提交至公開儲存庫**。
+```text
+google-meet-assistant/
+├── README.md                          # 總入口、版本對照與 OpenBot 重建提示詞
+├── index.html                         # Docsify 檢視殼（鎖定精確 CDN 版本，無重複內文）
+├── _sidebar.md                        # 側邊導覽
+├── .github/workflows/ci.yml           # Schema、佔位符、Key 引用、src 同步與 gitleaks 檢查
+├── schemas/edition-manifest.schema.json
+├── scripts/
+│   ├── validate_repo.py               # 本機與 CI 共用驗證腳本
+│   └── export_live_state.py           # 匯出本機實機狀態並比對 repo 差異（防漂移）
+└── editions/
+    ├── windows-pro/                   # 正式版（可獨立重建）
+    │   ├── manifest.yaml              # 單一數值、模型池、佔位符、代理與驗收來源
+    │   ├── README.md                  # 系統全貌與架構圖
+    │   ├── adr.md                     # 架構決策紀錄（為什麼這樣設計）
+    │   ├── lifecycle.md               # 會議生命週期（IDLE → STARTING → IN_MEETING → ENDING）
+    │   ├── agents-and-avatars.md      # 代理編制、三色頭像與手動 Workflow
+    │   ├── self-healing.md            # 四層維護機制與額度輪替規則
+    │   ├── line-control.md            # linejs vs line-re 選型、群組控制與白名單派工
+    │   ├── rebuild.md                 # 重建步驟與實測紀錄
+    │   ├── src/                       # 24 支去敏核心程式碼（Python / PS1 / JS / C#）
+    │   ├── assets/avatars/            # 6 顆向量預覽頭像
+    │   └── templates/                 # 設定範本、頭像腳本、AGENTS.md、Skills、Routines、Workflows
+    └── pi-lite/                       # 簡易版（架構藍圖與設定範本）
+```
+
+> **擴充新版本**：在 `editions/{edition-name}/` 新增符合 [edition-manifest.schema.json](schemas/edition-manifest.schema.json) 的 `manifest.yaml`、`README.md` 與 `templates/`，補上本檔與 `_sidebar.md` 連結，CI 會自動納入檢核。
+
+---
+
+## 四、隱私與機密邊界
+
+- **不進公開庫**：帳號信箱、群組名稱、成員 MID、真實會議代碼、指導老師／成員姓名（作者與指導老師署名除外）、本機使用者路徑、Webhook 網址與密鑰（`whsec_*`）、API 金鑰與會議筆記。
+- **本機選用禁用詞檢查**：可在儲存庫根目錄建立已設為 gitignored 的 `.local-denylist.txt`（每行一詞）供 `scripts/validate_repo.py` 本機掃描，或於 CI 透過環境變數 `EXTRA_DENYLIST` 注入；不要將私有詞明文寫入追蹤檔案。

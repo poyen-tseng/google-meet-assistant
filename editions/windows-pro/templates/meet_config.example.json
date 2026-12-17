@@ -1,0 +1,80 @@
+{
+  "assistant_name": "小助手",
+  "assistant_aliases": ["小幫手", "小助理", "小帮手"],
+  "meeting_url": "https://meet.google.com/{{MEET_CODE_1}}",
+  "meeting_urls": [
+    "https://meet.google.com/{{MEET_CODE_1}}",
+    "https://meet.google.com/{{MEET_CODE_2}}"
+  ],
+  "webhook_url": "{{OPENBOT_MEET_WEBHOOK_URL}}",
+  "notes_root": "{{NOTES_ROOT}}",
+  "notes_naming": {
+    "pattern": "{date}_會議筆記_{names}",
+    "name_separator": "、",
+    "exclude_names": ["{{PROFESSOR_NAME}}"]
+  },
+  "line_group_name": "{{LINE_GROUP_NAME}}",
+  "line_group_room": "{{LINE_GROUP_ROOM_MID}}",
+  "line_commanders": {
+    "{{COMMANDER_MID_1}}": "{{COMMANDER_NAME_1}}",
+    "{{COMMANDER_MID_2}}": "{{COMMANDER_NAME_2}}"
+  },
+  "line": {
+    "backend": "{{LINE_BACKEND}}",
+    "python_exe": "{{PYTHON_312_DIR}}\\python.exe",
+    "line_re_automation_dir": "{{LINE_RE_AUTOMATION_DIR}}",
+    "linejs_send_file_cmd": [
+      "node",
+      "{{LINEJS_DIR}}\\send-file.mjs",
+      "--room",
+      "{room}",
+      "--file",
+      "{file}"
+    ]
+  },
+  "decision_engine": {
+    "caption_wake_backend": "jev",
+    "lobby_check_backend": "programmatic_with_fallback",
+    "fallback_backend": "jev",
+    "jev_model": "jev-1.13.0",
+    "jev_timeout_s": 8.0,
+    "high_confidence_noul_threshold": 0.85,
+    "openai_compatible": {
+      "base_url": "",
+      "model": "",
+      "api_key_env": "OPENAI_API_KEY",
+      "timeout_s": 10.0
+    }
+  },
+  "asr": {
+    "backend": "qwen3",
+    "pause_local_llm": true,
+    "speaker_names": ["{{SPEAKER_NAME_1}}"],
+    "context_terms": ["{{DOMAIN_TERM_1}}", "{{DOMAIN_TERM_2}}"],
+    "local_llm": {
+      "python": "{{LOCAL_LLM_PYTHON}}",
+      "manager_script": "{{LOCAL_LLM_MANAGER_SCRIPT}}",
+      "workdir": "{{LOCAL_LLM_WORKDIR}}",
+      "port": 8080
+    }
+  },
+  "watcher": {
+    "poll_interval_s": 60,
+    "in_meeting_poll_s": 15,
+    "min_humans_to_start": 2,
+    "min_humans_to_stay": 2,
+    "join_grace_seconds": 180,
+    "end_grace_seconds": 1,
+    "presence_stale_seconds": 45,
+    "rejoin_stale_seconds": 45,
+    "rejoin_cooldown_seconds": 180,
+    "ending_timeout_seconds": 240,
+    "start_cooldown_seconds": 300,
+    "end_cooldown_seconds": 120,
+    "word_export_interval_s": 900,
+    "auth_retry_seconds": 600,
+    "join_backend": "edge",
+    "auth_account": "{{MEET_ACCOUNT_EMAIL}}",
+    "edge_profile_dir": "{{OPENBOT_SHARED_DIR}}\\google_meet_assistant\\watcher_edge_profile"
+  }
+}
