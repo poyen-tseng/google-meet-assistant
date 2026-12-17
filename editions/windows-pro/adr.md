@@ -28,15 +28,15 @@
 
 ---
 
-## ADR-003｜LINE 控制與傳檔提供 `linejs` 與 `line-re` 雙後端（重建前詢問使用者）
+## ADR-003｜LINE 控制與傳檔以 `line-re` 為預設，並提供實驗性 `linejs` 選項（重建前詢問使用者）
 
-- **日期**：2026-12-17（對應程式：[src/google_meet_assistant/send_meeting_word_line.py](src/google_meet_assistant/send_meeting_word_line.py)、[manifest.yaml](manifest.yaml) `interactive_decisions`）
-- **背景**：原實機採用 Windows 原生 LINE 桌面版自動化（[`poyen-tseng/line-re`](https://github.com/poyen-tseng/line-re) `windows-support` 分支），雖支援鎖屏傳檔與現有 `meet_line_controller.py` 插件，但需要安裝桌面版 LINE、`cua-driver` 與背景輪詢排程，對新電腦門檻較高。
+- **日期**：2026-12-17（對應程式：[src/google_meet_assistant/send_meeting_word_line.py](src/google_meet_assistant/send_meeting_word_line.py)、[manifest.yaml](manifest.yaml) `interactive_decisions` 與 `external_dependencies`）
+- **背景**：原實機採用 Windows 原生 LINE 桌面版自動化（[`poyen-tseng/line-re`](https://github.com/poyen-tseng/line-re) `windows-support` 分支），支援鎖屏傳檔、`meet_line_controller.py` 插件與 `openbot_dispatch.py` 跨代理派工；但安裝桌面版 LINE 與 `cua-driver` 的門檻較高，部分新電腦可能偏好免裝桌面版的輕量方案。
 - **決策**：
-  - 不另複製 `line-re` 原始碼進本庫，直接參照既有的 [`poyen-tseng/line-re`](https://github.com/poyen-tseng/line-re)（`windows-support`）。
-  - 在 `send_meeting_word_line.py` 與 `manifest.yaml` 加入輕量選項 [`evex-dev/linejs`](https://github.com/evex-dev/linejs)（`@evex-dev/linejs`，Node.js HTTPS 直連，免裝 LINE 桌面版）以及 `none`（停用 LINE）。
+  - 以 [`poyen-tseng/line-re`](https://github.com/poyen-tseng/line-re)（`windows-support` 分支，不複製原碼進本庫）作為**預設方案（`line_re`）**，並在 `manifest.yaml` 鎖定已含 `openbot_dispatch.py` 與傳檔修正的完整 commit SHA，避免分支浮動造成重建不一致。
+  - 在 `send_meeting_word_line.py` 與 `manifest.yaml` 保留 [`evex-dev/linejs`](https://github.com/evex-dev/linejs)（`@evex-dev/linejs`，Node.js HTTPS 直連）作為**實驗性輕量選項（`linejs`）**，以及 `none`（停用 LINE）。
   - 在 `manifest.yaml#interactive_decisions` 規定：重建系統的 OpenBot **開始部署 LINE 前必須先詢問該電腦擁有者**想選哪種方案。
-- **取捨**：統一由 `send_meeting_word_line.py` 管理防重鎖與結束碼契約（`0`/`4`/`6`），抽離底層 LINE 傳送實作；選 `linejs` 時須另配置或撰寫對應的 `send-file.mjs` 與群組指令轉接。
+- **取捨**：統一由 `send_meeting_word_line.py` 管理防重鎖與結束碼契約（`0`/`4`/`6`）；`line_re` 可立即對應原實機完整功能，而選用實驗性 `linejs` 時目前仍需使用者或該電腦的 OpenBot 自行補齊 `send-file.mjs` 與群組指令轉接並實機驗證。
 
 ---
 

@@ -31,12 +31,12 @@
 
 ### 步驟 0｜詢問電腦擁有者 LINE 方案並收集佔位符
 
-1. 依 `manifest.yaml#interactive_decisions` 詢問擁有者想採用的 LINE 後端：`linejs`（輕量免裝桌面版）、`line_re`（原生 Windows LINE 桌面版）或 `none`。
+1. 依 `manifest.yaml#interactive_decisions` 詢問擁有者想採用的 LINE 後端：`line_re`（預設，原生 Windows LINE 桌面版，實機驗證）、`linejs`（實驗性，輕量免裝桌面版）或 `none`。
 2. 依選定方案對照 `manifest.yaml#placeholders` 列出需要收集的本機參數與 `secrets_never_in_git`（密鑰一律走剪貼簿腳本或 OpenBot Vault，不貼進聊天室或 Git）。
 
 ### 步驟 1｜安裝基礎軟體與 Python 環境
 
-1. 安裝 `manifest.yaml#host_requirements` 所列基礎與條件軟體（選 `linejs` 需 Node.js ≥ 22.18；選 `line_re` 需 Windows 版 LINE 桌面應用程式與 `cua-driver`）。
+1. 安裝 `manifest.yaml#host_requirements` 所列基礎與條件軟體（預設 `line_re` 需 Windows 版 LINE 桌面應用程式與 `cua-driver`；選實驗性 `linejs` 需 Node.js ≥ 22.18）。
 2. 依 `manifest.yaml#python_environments` 建立 `core_venv`（`.venv`）、`qwen_asr_venv`（`.venv_qwen`，若主機有 CUDA GPU）並於系統 Python 3.12 安裝 `Pillow`；下載 `Qwen/Qwen3-ASR-1.7B` 至 `whisper_models\Qwen3-ASR-1.7B\`。
 
 ### 步驟 2｜部署核心程式碼與 LINE 後端
@@ -44,8 +44,8 @@
 1. 依 `manifest.yaml#source_tree` 複製 `editions/windows-pro/src/google_meet_assistant/` 全部 22 支檔案至 `{{OPENBOT_SHARED_DIR}}\google_meet_assistant\`（確認含中文 `.ps1` 維持 UTF-8 with BOM）。
 2. 依 `source_tree` 的 `build_step` 以 `.NET Framework csc.exe` 將 `src/word_exporter/MeetNotesToWord.cs` 編譯至 `{{NOTES_ROOT}}\_tools\MeetNotesToWord.exe`。
 3. 依步驟 0 所選 LINE 後端部署（選 `none` 則略過）：
-   - **`linejs`**：於獨立資料夾安裝 `@evex-dev/linejs`（參考 [`evex-dev/linejs`](https://github.com/evex-dev/linejs) 與 [linejs-login-messaging.md](templates/skills/linejs-login-messaging.md)），建立對應 `meet_config.json` `line.linejs_send_file_cmd` 的傳檔腳本（支援 `--room`、`--file`、`--dry-run` 並遵守結束碼 `0`/`4`/`6`）。
-   - **`line_re`**：`git clone -b windows-support https://github.com/poyen-tseng/line-re` 至 `line_core_controller` 工作區，複製 [templates/bot_config.example.json](templates/bot_config.example.json) 為 `automation\bot_config.json`。
+   - **`line_re`（預設）**：`git clone -b windows-support https://github.com/poyen-tseng/line-re` 至 `line_core_controller` 工作區後，依 `manifest.yaml#external_dependencies` 執行 `git checkout <鎖定 commit>`，再複製 [templates/bot_config.example.json](templates/bot_config.example.json) 為 `automation\bot_config.json`。
+   - **`linejs`（實驗性）**：於獨立資料夾安裝 `@evex-dev/linejs`（參考 [`evex-dev/linejs`](https://github.com/evex-dev/linejs) 與 [linejs-login-messaging.md](templates/skills/linejs-login-messaging.md)）；因本庫尚未內建 Windows 版轉接腳本，須自行實作 `meet_config.json` `line.linejs_send_file_cmd` 對應的 `send-file.mjs`（支援 `--room`、`--file`、`--dry-run` 並遵守結束碼 `0`/`4`/`6`）與群組指令轉接。
 
 ### 步驟 3｜建立 OpenBot 代理、頭像、Skills、排程與 Workflow
 

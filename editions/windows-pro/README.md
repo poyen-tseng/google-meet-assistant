@@ -10,11 +10,11 @@
 
 | 文件 | 說明 |
 | :--- | :--- |
-| [架構決策紀錄 (ADR)](adr.md) | 實體 Edge、Qwen3-ASR 互斥、LINE 雙方案選型（`linejs` vs `line-re`）、前置閘門與 HMAC 相容層的取捨理由 |
+| [架構決策紀錄 (ADR)](adr.md) | 實體 Edge、Qwen3-ASR 互斥、LINE 後端選型（預設 `line-re` vs 實驗性 `linejs`）、前置閘門與 HMAC 相容層的取捨理由 |
 | [1. 會議生命週期](lifecycle.md) | `IDLE` → `STARTING` → `IN_MEETING` → `ENDING` 狀態機、三源融合、改名與交付流程 |
 | [2. 代理、頭像與手動工作流](agents-and-avatars.md) | 側邊欄群組編制、三色 512×512 頭像產生與兩條手動應急 Workflow |
 | [3. 四層維護與額度輪替](self-healing.md) | 看門狗、前置節流閘門、9 項自動健檢與強模型池輪替 |
-| [4. LINE 控制方案](line-control.md) | `linejs`（輕量）與 `line-re`（原生桌面）比較、群組指令與 5 位白名單跨代理派工 |
+| [4. LINE 控制方案](line-control.md) | `line-re`（預設，原生桌面）與 `linejs`（實驗性，輕量）比較、群組指令與 5 位白名單跨代理派工 |
 | [5. 新電腦重建手順](rebuild.md) | 依 `manifest.yaml` 從 `src/` 與 `templates/` 重建的步驟與實測紀錄 |
 
 ---
@@ -32,7 +32,7 @@ flowchart TB
     WATCH -->|人數達標| BRIDGE["meet_bridge.py :18765\n三源融合 / JEV 判斷 / Webhook 簽章"]
     EDGE -->|字幕 / 簡報 / 人數| BRIDGE
     ASR -->|主逐字稿| BRIDGE
-    LINEBE["LINE 後端（二選一或停用）\nlinejs (@evex-dev/linejs) 或\nline-re (poyen-tseng/line-re windows-support)"] -->|群組指令| MLC["meet_line_controller.py\n受限 4 動作 JSON"]
+    LINEBE["LINE 後端（可選或停用）\n預設 line-re (poyen-tseng/line-re 鎖定 commit)\n或實驗性 linejs (@evex-dev/linejs)"] -->|群組指令| MLC["meet_line_controller.py\n受限 4 動作 JSON"]
     LINEBE -->|指定派工| ODP["LINE 派工通道\nline_openbot_dispatch/ 檔案佇列"]
   end
 
@@ -42,7 +42,7 @@ flowchart TB
     A2 -->|meet.end 交棒| A4["line_sender\nsend_meeting_word_line.py"]
     A3["word_exporter\n手動模式備援轉 Word"]
     ODP -->|line.agent.request| A5["meet_line_controller\nline_dispatch_result.py 白名單派工"]
-    A1 -.->|工具故障追修| A6["line_core_controller\n維護 linejs 或 line-re"]
+    A1 -.->|工具故障追修| A6["line_core_controller\n維護 line-re 或實驗性 linejs"]
     A4 -.->|工具故障追修| A6
     A5 -->|send_message| A1
     A5 -->|send_message| A2

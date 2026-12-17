@@ -3,7 +3,7 @@ edition: windows-pro
 display_name: "正式版｜Windows + GPU + OpenBot 多代理架構"
 status: production
 status_note: "現行實機運行版本；核心 24 支程式碼已去敏收錄於 editions/windows-pro/src/。"
-summary: "Windows 10/11 常駐多會議室巡檢（0 Token）、實體不靜音 Edge 入會、本地 GPU Qwen3-ASR 1.7B 轉錄、會中即時回覆、四層巡檢維護與三家強模型輪替，以及可選 linejs（輕量）或 line-re（原生桌面鎖屏）LINE 整合。"
+summary: "Windows 10/11 常駐多會議室巡檢（0 Token）、實體不靜音 Edge 入會、本地 GPU Qwen3-ASR 1.7B 轉錄、會中即時回覆、四層巡檢維護與三家強模型輪替，以及預設 line-re（原生桌面鎖屏）或實驗性 linejs（輕量免裝桌面版）LINE 整合。"
 
 observed_baseline:
   verified_on: "2026-12-17"
@@ -39,34 +39,39 @@ interactive_decisions:
   - key: line_backend
     ask_before_step: "部署任何 LINE 元件與代理前"
     question: "這台電腦要用哪一種 LINE 控制與傳檔方案？"
-    default_option: linejs
+    default_option: line_re
     options:
-      - key: linejs
-        label: "linejs（輕量方案｜免裝 LINE 桌面版）"
-        summary: "使用開源 @evex-dev/linejs（Node.js + HTTPS 直連），不需安裝 Windows LINE 桌面版、不需記憶體讀取或 UIA 介面操作。"
-        pros:
-          - "依賴極少（僅需 Node.js >= 22.18），不佔桌面視窗、不受 UI 改版影響"
-          - "與 Raspberry Pi 簡易版同協定，跨平台維護較一致"
-        cons:
-          - "屬非官方協定，建議使用助理專用 LINE 帳號並注意單一 PC 登入互斥"
-          - "需撰寫或配置 line.linejs_send_file_cmd 轉接腳本以對接 send_meeting_word_line.py"
-        repo: "https://github.com/evex-dev/linejs"
-        branch: null
-        package: "@evex-dev/linejs"
       - key: line_re
-        label: "line-re（原生 Windows LINE 桌面版｜鎖屏穩健）"
-        summary: "使用既有 GitHub 儲存庫 poyen-tseng/line-re（windows-support 分支），透過唯讀記憶體收訊與 cua-driver UIA / Win32 鎖屏背景傳檔。"
+        label: "line-re（預設｜原生 Windows LINE 桌面版，實機驗證）"
+        status: production
+        summary: "使用既有 GitHub 儲存庫 poyen-tseng/line-re（windows-support 分支，鎖定 commit），透過唯讀記憶體收訊與 cua-driver UIA / Win32 鎖屏背景傳檔。"
         pros:
-          - "直接使用官方 Windows LINE 桌面版登入狀態，與現行實機行為一致"
-          - "內建 meet_line_controller.py 群組插件與 openbot_dispatch.py 跨代理派工"
+          - "現行實機已完整驗證，直接使用官方 Windows LINE 桌面版登入狀態"
+          - "已內建 meet_line_controller.py 群組插件、openbot_dispatch.py 跨代理派工與長聊天室附件樹重刷修正"
         cons:
           - "需常駐 Windows LINE 桌面應用程式與 cua-driver，環境設定較重"
           - "隨 LINE 桌面版更新可能需要同步調整 line-re 的 UIA／記憶體定位"
         repo: "https://github.com/poyen-tseng/line-re"
         branch: "windows-support"
+        commit: "4b852a4926e2d65443f4c57f6662b2bf48a34448"
         package: null
+      - key: linejs
+        label: "linejs（實驗性｜輕量免裝 LINE 桌面版）"
+        status: experimental
+        summary: "實驗性輕量選項：使用開源 @evex-dev/linejs（Node.js + HTTPS 直連），不需安裝 Windows LINE 桌面版、不需記憶體讀取或 UIA 介面操作。"
+        pros:
+          - "依賴極少（僅需 Node.js >= 22.18），不佔桌面視窗、不受 UI 改版影響"
+          - "與 Raspberry Pi 簡易版同協定，跨平台維護較一致"
+        cons:
+          - "實驗性方案：Windows 正式版目前未內建 send-file.mjs 與群組指令轉接腳本，亦尚未於 Windows 實機完成端到端傳檔驗證"
+          - "屬非官方協定，建議使用助理專用 LINE 帳號並注意單一 PC 登入互斥"
+        repo: "https://github.com/evex-dev/linejs"
+        branch: null
+        commit: null
+        package: "@evex-dev/linejs"
       - key: none
         label: "暫不啟用 LINE 整合"
+        status: optional
         summary: "僅啟用 Google Meet 自動入會、轉錄、即時回覆與 Google Drive 筆記／Word 輸出，略過 LINE 相關代理與排程。"
         pros:
           - "設定最快，無需準備助理專用 LINE 帳號"
@@ -74,6 +79,7 @@ interactive_decisions:
           - "無會後自動 LINE 傳檔與群組控制"
         repo: null
         branch: null
+        commit: null
         package: null
 
 placeholders:
@@ -88,7 +94,7 @@ placeholders:
   - { name: "DOMAIN_TERM_1", required: false, source: "user", example: "專有名詞A", description: "Qwen3-ASR 常用領域術語 1（選填）" }
   - { name: "DOMAIN_TERM_2", required: false, source: "user", example: "專有名詞B", description: "Qwen3-ASR 常用領域術語 2（選填）" }
   - { name: "OPENBOT_MEET_WEBHOOK_URL", required: true, source: "openbot_generated", example: "https://signal.openbot.run/v1/webhooks/...", description: "建立 assistant_meet_events Webhook 後由 OpenBot 產生的網址（寫入 meet_config.json webhook_url）" }
-  - { name: "LINE_BACKEND", required: true, source: "user", example: "linejs | line_re | none", description: "使用者在 interactive_decisions 選定的 LINE 控制方案" }
+  - { name: "LINE_BACKEND", required: true, source: "user", example: "line_re | linejs | none", description: "使用者在 interactive_decisions 選定的 LINE 控制方案（預設 line_re，實驗性 linejs）" }
   - { name: "LINE_GROUP_NAME", required: false, when: "line_backend != none", source: "user", example: "會議筆記群組", description: "授權 LINE 群組顯示名稱" }
   - { name: "LINE_GROUP_ROOM_MID", required: false, when: "line_backend != none", source: "user", example: "c0123456789abcdef0123456789abcdef", description: "授權 LINE 群組 room mid（c 開頭 33 碼）" }
   - { name: "COMMANDER_MID_1", required: false, when: "line_backend != none", source: "user", example: "u0123456789abcdef0123456789abcdef", description: "主要授權管理員 LINE mid（u 開頭 33 碼）" }
@@ -196,22 +202,26 @@ source_tree:
     - { repo_path: "src/line_dispatch/line_dispatch_result.py", deploy_target: "{{OPENBOT_AGENTS_DIR}}\\{{AGENT_ID_MEET_LINE_CONTROLLER}}\\line_dispatch_result.py", role: "讀取本機 line_dispatch_agents.json 白名單，核對請求並以硬連結原子發布 300 字內純文字結果" }
 
 external_dependencies:
+  - key: line_re
+    kind: git_repo
+    status: production
+    url: "https://github.com/poyen-tseng/line-re"
+    branch: "windows-support"
+    commit: "4b852a4926e2d65443f4c57f6662b2bf48a34448"
+    when: "line_backend == line_re"
+    role: "原生 Windows LINE 桌面版自動化工具（ReadProcessMemory 讀訊＋cua-driver UIA 鎖屏傳檔＋openbot_dispatch.py 跨代理派工）"
+    notes: "預設且已完成實機驗證；已存在於獨立 GitHub 儲存庫，重建時請 clone windows-support 並 checkout 至鎖定 commit。"
   - key: linejs
     kind: npm_package
+    status: experimental
     url: "https://github.com/evex-dev/linejs"
     package: "@evex-dev/linejs"
     when: "line_backend == linejs"
-    role: "輕量級 LINE 用戶端程式庫（Node.js + HTTPS 直連，免裝 Windows LINE 桌面版）"
-    notes: "推薦給偏好輕量部署的新電腦；搭配 templates/skills/linejs-login-messaging.md 設定。"
-  - key: line_re
-    kind: git_repo
-    url: "https://github.com/poyen-tseng/line-re"
-    branch: "windows-support"
-    when: "line_backend == line_re"
-    role: "原生 Windows LINE 桌面版自動化工具（ReadProcessMemory 讀訊＋cua-driver UIA 鎖屏傳檔）"
-    notes: "已存在於獨立 GitHub 儲存庫，重建時直接 clone 即可；若使用跨代理派工（openbot_dispatch.py），確認該分支或本機工作區已啟用 openbot_dispatch 設定。"
+    role: "實驗性輕量級 LINE 用戶端程式庫（Node.js + HTTPS 直連，免裝 Windows LINE 桌面版）"
+    notes: "實驗性替代方案：Windows 正式版尚未內建 send-file.mjs 與群組指令轉接且尚未實機驗證；選用時搭配 templates/skills/linejs-login-messaging.md 自行實作並實測。"
   - key: local_llm_manager
     kind: optional_host_script
+    status: optional
     when: "asr.pause_local_llm == true"
     role: "外部本機 LLM 啟停腳本（如 manage_local_llm.py），供 start_whisper.ps1 在啟動 Qwen3-ASR 前暫停本機 :8080 服務釋放 VRAM"
     notes: "選填；若新電腦沒有同時常駐本機 LLM，將 meet_config.json 的 asr.local_llm 留空即會自動略過。"
@@ -377,8 +387,8 @@ agents:
 
   - key: line_core_controller
     name: "Line控制者"
-    title: "底層 LINE 連線與收發工具維護者（支援 linejs 或 line-re）"
-    role: "維護所選 LINE 後端（linejs 輕量服務或 line-re 原生桌面自動化）與故障修復"
+    title: "底層 LINE 連線與收發工具維護者（預設 line-re，實驗性 linejs）"
+    role: "維護所選 LINE 後端（預設 line-re 原生桌面自動化，或實驗性 linejs 輕量服務）與故障修復"
     when: "line_backend != none"
     model_key: codex_strong
     reasoning_effort: medium

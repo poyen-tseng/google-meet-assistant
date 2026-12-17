@@ -82,11 +82,13 @@
               "properties": {
                 "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
                 "label": { "type": "string" },
+                "status": { "type": "string", "enum": ["production", "experimental", "optional"] },
                 "summary": { "type": "string" },
                 "pros": { "type": "array", "items": { "type": "string" } },
                 "cons": { "type": "array", "items": { "type": "string" } },
                 "repo": { "type": ["string", "null"] },
                 "branch": { "type": ["string", "null"] },
+                "commit": { "type": ["string", "null"], "pattern": "^[0-9a-f]{40}$" },
                 "package": { "type": ["string", "null"] }
               }
             }
@@ -200,8 +202,10 @@
         "properties": {
           "key": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
           "kind": { "type": "string", "enum": ["git_repo", "npm_package", "optional_host_script"] },
+          "status": { "type": "string", "enum": ["production", "experimental", "optional"] },
           "url": { "type": "string" },
           "branch": { "type": "string" },
+          "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
           "package": { "type": "string" },
           "when": { "type": "string" },
           "role": { "type": "string" },

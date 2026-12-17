@@ -16,7 +16,7 @@
 | ![Word](assets/avatars/avatar_word.svg) | `word_exporter`<br>**Meet助理｜Word輸出** | 必建 | 手動模式定時轉 Word 備援（全自動模式由 Watcher 執行，排程預設停用）<br>[word-exporter.AGENTS.md](templates/agents/word-exporter.AGENTS.md) |
 | ![LINE 傳送](assets/avatars/avatar_line_send.svg) | `line_sender`<br>**Meet助理｜LINE傳送** | 啟用 LINE | 會後單次呼叫 `send_meeting_word_line.py` 傳送改名後 `.docx`<br>[line-sender.AGENTS.md](templates/agents/line-sender.AGENTS.md) |
 | ![LINE 控制](assets/avatars/avatar_line_control.svg) | `meet_line_controller`<br>**Meet助理｜LINE控制者** | 啟用 LINE | 維護 `meet_line_controller.py` 並處理 `line.agent.request` 白名單派工<br>[meet-line-controller.AGENTS.md](templates/agents/meet-line-controller.AGENTS.md) |
-| ![Line控制者](assets/avatars/avatar_line_core.svg) | `line_core_controller`<br>**Line控制者** | 啟用 LINE | 維護本機選定的 LINE 後端（`linejs` 或 `line-re`）與故障排除<br>[line-core-controller.AGENTS.md](templates/agents/line-core-controller.AGENTS.md) |
+| ![Line控制者](assets/avatars/avatar_line_core.svg) | `line_core_controller`<br>**Line控制者** | 啟用 LINE | 維護本機選定的 LINE 後端（預設 `line-re`，實驗性 `linejs`）與故障排除<br>[line-core-controller.AGENTS.md](templates/agents/line-core-controller.AGENTS.md) |
 
 > 若新電腦選擇 `line_backend = none`，只需建立前 3 位代理（`maintainer`、`assistant`、`word_exporter`）。
 

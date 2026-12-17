@@ -17,7 +17,7 @@
 | **語音／文字** | WASAPI Loopback → 本地 `Qwen3-ASR-1.7B`（降級 `faster-whisper`）＋Meet 字幕講者提示 | 僅讀 Meet 繁體中文字幕（不錄音、無本地 ASR） |
 | **代理編制** | 最多 6 位專任代理（依是否啟用 LINE 調整），附 512×512 頭像 | 2 位代理（筆記員＋指令官）＋本機 `flow.py` 票號閘門 |
 | **會中即時回覆** | 支援（`decision_engine.py` + `:18767/chat`） | 未支援 |
-| **LINE 控制方案** | **重建時由擁有者二選一**：輕量 [`evex-dev/linejs`](https://github.com/evex-dev/linejs) 或原生桌面 [`poyen-tseng/line-re`](https://github.com/poyen-tseng/line-re)（`windows-support`），亦可停用 | 固定使用 `@evex-dev/linejs`（HTTPS 直連） |
+| **LINE 控制方案** | **重建時由擁有者選擇**：預設 [`poyen-tseng/line-re`](https://github.com/poyen-tseng/line-re)（`windows-support` 鎖定 commit，原生桌面）、實驗性 [`evex-dev/linejs`](https://github.com/evex-dev/linejs)（輕量免裝桌面版），亦可停用 | 固定使用 `@evex-dev/linejs`（HTTPS 直連） |
 
 ---
 
@@ -30,7 +30,7 @@
 依照 editions/windows-pro/manifest.yaml、editions/windows-pro/rebuild.md、
 editions/windows-pro/src/ 與 templates/ 在這台電腦重建 Google Meet 助理系統。
 開始部署前，請先依 manifest.yaml 的 interactive_decisions 詢問我要選哪一種 LINE 控制方案
-（linejs 輕量免裝桌面版／line-re 原生 Windows 桌面版／暫不啟用 LINE），
+（line_re 預設原生 Windows 桌面版／linejs 實驗性輕量免裝桌面版／暫不啟用 LINE），
 確認後再列出對應需要收集的 placeholders 與本機密鑰（切勿在聊天室或 Git 貼入密鑰或個資），
 最後依序完成部署與 manifest.yaml#verification_gates 驗收。
 ```
@@ -57,7 +57,7 @@ google-meet-assistant/
     │   ├── lifecycle.md               # 會議生命週期（IDLE → STARTING → IN_MEETING → ENDING）
     │   ├── agents-and-avatars.md      # 代理編制、三色頭像與手動 Workflow
     │   ├── self-healing.md            # 四層維護機制與額度輪替規則
-    │   ├── line-control.md            # linejs vs line-re 選型、群組控制與白名單派工
+    │   ├── line-control.md            # line-re（預設）vs linejs（實驗性）選型、群組控制與白名單派工
     │   ├── rebuild.md                 # 重建步驟與實測紀錄
     │   ├── src/                       # 24 支去敏核心程式碼（Python / PS1 / JS / C#）
     │   ├── assets/avatars/            # 6 顆向量預覽頭像

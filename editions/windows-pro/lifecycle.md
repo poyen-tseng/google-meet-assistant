@@ -90,7 +90,7 @@ sequenceDiagram
 
   A4->>S: send_meeting_word_line.py --source line_agent
   S->>S: find_meeting_word.ps1 + line_sent.txt + line_send.lock
-  S->>L: 依 line.backend 呼叫 linejs 或 line-re 傳檔
+  S->>L: 依 line.backend 呼叫 line-re (預設) 或 linejs (實驗性) 傳檔
   S->>S: 結束碼 0/6 -> 登記 line_sent.txt 並釋放鎖
 
   alt 達保險絲時間主路線未完成

@@ -173,6 +173,39 @@ def _validate_edition(manifest_path: Path, data: dict[str, Any], yaml_mod: Any, 
         if not target.exists():
             errors.append(f"[MANIFEST] {rel_m} templates.{t_key} missing: {t_val}")
 
+    # 1b. External git dependencies must pin exact 40-char commit SHA & match interactive_decisions
+    ext_commits: dict[str, str] = {}
+    for dep in data.get("external_dependencies") or []:
+        if dep.get("kind") == "git_repo":
+            sha = dep.get("commit") or ""
+            if not re.fullmatch(r"[0-9a-f]{40}", sha):
+                errors.append(
+                    f"[PIN] {rel_m} external_dependencies.{dep.get('key')} (git_repo) must pin a 40-char commit SHA"
+                )
+            else:
+                ext_commits[dep["key"]] = sha
+
+    for dec in data.get("interactive_decisions") or []:
+        opts = dec.get("options") or []
+        opt_keys = {o["key"] for o in opts}
+        default_opt = dec.get("default_option")
+        if default_opt and default_opt not in opt_keys:
+            errors.append(
+                f"[DECISION] {rel_m} interactive_decisions.{dec.get('key')} default_option '{default_opt}' not in options"
+            )
+        for opt in opts:
+            okey = opt["key"]
+            if opt.get("repo") and opt.get("branch"):
+                osha = opt.get("commit") or ""
+                if not re.fullmatch(r"[0-9a-f]{40}", osha):
+                    errors.append(
+                        f"[PIN] {rel_m} interactive_decisions.{dec.get('key')}.{okey} has repo+branch without 40-char commit SHA"
+                    )
+                elif okey in ext_commits and ext_commits[okey] != osha:
+                    errors.append(
+                        f"[PIN] {rel_m} commit SHA mismatch for '{okey}': decision={osha} vs external_dependencies={ext_commits[okey]}"
+                    )
+
     # 2. Strong model pool & agent key cross-references
     pool_models = ((data.get("strong_model_pool") or {}).get("models") or [])
     model_keys = {m["key"] for m in pool_models}

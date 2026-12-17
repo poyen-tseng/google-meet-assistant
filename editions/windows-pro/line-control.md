@@ -1,6 +1,6 @@
-# 4. LINE 控制方案（`linejs` vs `line-re`）與跨代理派工
+# 4. LINE 控制方案（預設 `line-re` vs 實驗性 `linejs`）與跨代理派工
 
-> 返回 [正式版總覽](README.md) ｜ 決策紀錄：[ADR-003](adr.md#adr-003line-控制與傳檔提供-linejs-與-line-re-雙後端重建前詢問使用者) ｜ 選單定義：[manifest.yaml#interactive_decisions](manifest.yaml)
+> 返回 [正式版總覽](README.md) ｜ 決策紀錄：[ADR-003](adr.md) ｜ 選單與鎖定版本：[manifest.yaml](manifest.yaml)
 
 ---
 
@@ -8,21 +8,22 @@
 
 另一台電腦上的 OpenBot 在重建本系統時，**部署任何 LINE 元件前應先詢問電腦擁有者**要採用哪種方案（設定寫入 `meet_config.json` 的 `line.backend`）：
 
-| 面向 | 方案 A：`linejs`（輕量推薦） | 方案 B：`line_re`（原生 Windows 桌面版） | 方案 C：`none` |
+| 面向 | 方案 A：`line_re`（預設｜實機驗證） | 方案 B：`linejs`（實驗性｜輕量免裝桌面版） | 方案 C：`none` |
 | :--- | :--- | :--- | :--- |
-| **外部專案** | [`evex-dev/linejs`](https://github.com/evex-dev/linejs)（`@evex-dev/linejs`） | [`poyen-tseng/line-re`](https://github.com/poyen-tseng/line-re)（`windows-support` 分支，免重推） | 無 |
-| **需要安裝 LINE 桌面版** | 不需要（Node.js ≥ 22.18 + HTTPS 直連） | 需要（常駐登入 Windows 版 LINE + `cua-driver`） | 不需要 |
-| **鎖屏背景收發** | ✓（純網路程式庫，無桌面 UI 依賴） | ✓（`ReadProcessMemory` 讀訊＋UIA／Win32 `WM_SETTEXT` 傳檔） | — |
-| **群組控制與白名單派工** | 需配置 Node 入口呼叫 `meet_line_controller.py` 與 Webhook | 內建 `LineGroupBotDaemon` + `bot_config.json` `room_plugins` | 不啟用 |
-| **主要風險與限制** | 非官方協定，建議使用助理專用帳號並遵守 [linejs-login-messaging.md](templates/skills/linejs-login-messaging.md) | 隨 Windows LINE 桌面版更新可能需要同步維護 `line-re` 定位 | 無 LINE 傳檔 |
+| **外部專案** | [`poyen-tseng/line-re`](https://github.com/poyen-tseng/line-re)（`windows-support` 分支，依 `manifest.yaml` 鎖定 commit，免重推） | [`evex-dev/linejs`](https://github.com/evex-dev/linejs)（`@evex-dev/linejs`） | 無 |
+| **狀態與完整度** | **正式預設**：原實機已完整驗證，含 `openbot_dispatch.py` 跨代理派工與長聊天室附件樹重刷修正 | **實驗性**：Windows 正式版尚未內建 `send-file.mjs` 與群組指令轉接腳本，尚未於 Windows 實機端到端驗證 | 選用 |
+| **需要安裝 LINE 桌面版** | 需要（常駐登入 Windows 版 LINE + `cua-driver`） | 不需要（Node.js ≥ 22.18 + HTTPS 直連） | 不需要 |
+| **鎖屏背景收發** | ✓（`ReadProcessMemory` 讀訊＋UIA／Win32 `WM_SETTEXT` 傳檔） | ✓（純網路程式庫，無桌面 UI 依賴） | — |
+| **群組控制與白名單派工** | 內建 `LineGroupBotDaemon`、`bot_config.json` `room_plugins` 與 `openbot_dispatch.py` | 需自行撰寫 Node 入口對接 `meet_line_controller.py` 與 `line.agent.request` Webhook | 不啟用 |
+| **主要風險與限制** | 隨 Windows LINE 桌面版更新可能需要同步維護 `line-re` 定位 | 屬非官方協定且須自補轉接腳本；建議使用助理專用帳號並遵守 [linejs-login-messaging.md](templates/skills/linejs-login-messaging.md) | 無 LINE 傳檔 |
 
 ### 統一的會後傳檔介面（[send_meeting_word_line.py](src/google_meet_assistant/send_meeting_word_line.py)）
 
-無論選 `linejs` 或 `line_re`，會後傳檔一律經由 `send_meeting_word_line.py`：
+無論選 `line_re` 或 `linejs`，會後傳檔一律經由 `send_meeting_word_line.py`：
 - 統一管理 `find_meeting_word.ps1`、`line_sent.txt` 近傳去重與 `line_send.lock` 互斥鎖。
 - 統一要求底層傳檔指令回傳相同結束碼契約：`0`（已確認送出 → 登記）、`4`（確定未送出 → 重試一次）、`6`（可能已送出但未確認 → 登記且禁止重傳）。
-- 選 `linejs` 時，於 `meet_config.json` 設定 `line.backend = "linejs"` 與 `line.linejs_send_file_cmd`（將 `{room}`、`{chat}`、`{file}` 傳給本機 `send-file.mjs`）。
-- 選 `line_re` 時，於 `meet_config.json` 設定 `line.backend = "line_re"` 與 `line.line_re_automation_dir`（指向已 clone 的 `poyen-tseng/line-re` `windows-support` 分支下 `automation/` 目錄）。
+- 選 `line_re`（預設）時，於 `meet_config.json` 設定 `line.backend = "line_re"` 與 `line.line_re_automation_dir`（指向已 checkout 至 `manifest.yaml` 鎖定 commit 的 `poyen-tseng/line-re` `automation/` 目錄）。
+- 選 `linejs`（實驗性）時，於 `meet_config.json` 設定 `line.backend = "linejs"` 與 `line.linejs_send_file_cmd`（將 `{room}`、`{chat}`、`{file}` 傳給自行準備的本機 `send-file.mjs`）。
 
 ---
 

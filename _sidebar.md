@@ -5,7 +5,7 @@
   - [1. 會議生命週期](/editions/windows-pro/lifecycle.md)
   - [2. 代理、頭像與手動工作流](/editions/windows-pro/agents-and-avatars.md)
   - [3. 四層維護與額度輪替](/editions/windows-pro/self-healing.md)
-  - [4. LINE 控制方案（linejs / line-re）](/editions/windows-pro/line-control.md)
+  - [4. LINE 控制方案（line-re / linejs）](/editions/windows-pro/line-control.md)
   - [5. 新電腦重建手順](/editions/windows-pro/rebuild.md)
 - **簡易版（Raspberry Pi 4B）**
   - [三層輕量架構手冊](/editions/pi-lite/README.md)
